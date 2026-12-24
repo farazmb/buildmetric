@@ -1,0 +1,659 @@
+---
+import Layout from '../../../layouts/Layout.astro';
+import LoadExample from '../../../components/LoadExample.astro';
+import { calculatorHref, calculators } from '../../../lib/calculators';
+
+const title = "Tile Grout Calculator: Bags, Volume & Cost | Jobsite Math";
+
+const description =
+  "Calculate how much grout you need for tile floors, walls, and backsplashes. Find whole bags from product coverage or estimate volume from tile and joint dimensions.";
+
+const dimensions = [
+  { key: "length", label: "Tile face length", example: "12" },
+  { key: "width", label: "Tile face width", example: "11 7/8" },
+  { key: "joint", label: "Joint width", example: "1/8" },
+  { key: "depth", label: "Filled joint depth", example: "3/8" },
+];
+---
+
+<Layout current="grout" heading={"Tile Grout Calculator"} intro={"Estimate grout packages from your product’s coverage chart, or calculate joint fill from tile dimensions."} {title} {description}>
+  <div class="wrap worksheet jm-worksheet" id="calculator" tabindex="-1">
+    <form id="grout-form" class="card jm-card" aria-labelledby="form-title">
+      <div class="panel-heading">
+        <h2 id="form-title">Estimate your grout</h2>
+        <LoadExample id="example-button" disabled />
+      </div>
+      <p class="example-note" id="example-note" role="status" hidden>
+        Example loaded for two tiled areas. <a href="#worked-example">See the dimensions and chart values</a>.
+      </p>
+
+      <label for="method-select">
+        Estimate method
+        <select id="method-select" aria-describedby="method-help">
+          <option value="chart">Packages from a coverage chart</option>
+          <option value="volume">Joint volume from dimensions</option>
+        </select>
+      </label>
+      <p class="hint" id="method-help">Enter coverage for the exact product and package size you’re buying. Add one area for each different chart row.</p>
+
+      <fieldset id="purchase-inputs" class="form-section">
+        <legend>Package details</legend>
+        <div class="fields">
+          <label for="package-type">
+            Package type
+            <select id="package-type">
+              <option value="bag">Bag</option>
+              <option value="pail">Pail</option>
+              <option value="kit">Kit</option>
+            </select>
+          </label>
+          <label for="package-price">
+            Price per package (USD)
+            <input id="package-price" type="number" inputmode="decimal" min="0" max="1000000" step="0.01" placeholder="Optional" />
+          </label>
+        </div>
+      </fieldset>
+
+      <section class="form-section" aria-labelledby="areas-title">
+        <h3 id="areas-title">Tiled areas</h3>
+        <p class="hint">Enter the area of the finished tiled surface, including the space occupied by joints. Exclude untiled openings and areas you won’t grout.</p>
+        <div id="areas"></div>
+        <button type="button" class="button secondary" id="add-area" disabled>+ Add tiled area</button>
+      </section>
+
+      <fieldset class="form-section">
+        <legend>Allowance</legend>
+        <label for="allowance">
+          Extra grout (%)
+          <input id="allowance" type="number" inputmode="decimal" min="0" max="100" step="any" value="10" required aria-describedby="allowance-help" />
+        </label>
+        <p class="hint" id="allowance-help">The example uses 10% for loss during mixing, application, and cleanup. Adjust this to suit the job and any allowance already included in your coverage figures.</p>
+      </fieldset>
+
+      <p class="error" id="form-error" role="alert" hidden></p>
+      <div class="actions">
+        <button type="submit" class="button primary" id="calculate" disabled>Calculate grout</button>
+        <button type="reset" class="button plain" id="reset" disabled>Reset</button>
+      </div>
+      <noscript><p>Enable JavaScript to use the worksheet, or follow the formulas below.</p></noscript>
+    </form>
+
+    <aside class="card jm-card result-card" id="results" aria-labelledby="results-title" tabindex="-1">
+      <h2 id="results-title">Your grout estimate</h2>
+      <p id="result-placeholder" class="muted">Enter your tiled area and product coverage, or choose joint volume to estimate from measurements.</p>
+
+      <div id="result-details" hidden>
+        <div class="quantity">
+          <span id="result-caption"></span>
+          <strong id="result-value"></strong>
+          <span id="result-context"></span>
+        </div>
+
+        <dl class="totals">
+          <div><dt>Tiled area</dt><dd id="total-area"></dd></div>
+          <div><dt id="base-label"></dt><dd id="base-value"></dd></div>
+          <div><dt>Extra grout</dt><dd id="allowance-result"></dd></div>
+          <div id="cost-row"><dt>Estimated grout cost</dt><dd id="cost"></dd></div>
+        </dl>
+
+        <h3>Area breakdown</h3>
+        <ol id="area-breakdown"></ol>
+        <p class="hint" id="result-note"></p>
+        <button type="button" class="button secondary" id="print-result">Print estimate</button>
+      </div>
+    </aside>
+  </div>
+
+  <div class="wrap guide">
+    <section class="card content" id="method" aria-labelledby="method-title">
+      <h2 id="method-title">How to calculate how much grout you need</h2>
+
+      <h3>Measure the tiled floor or wall</h3>
+      <p>Multiply length by width for each floor section, or width by height for each wall. Measure in feet to get square feet. If a shower floor and its walls have different tile or joint sizes, enter them as separate areas and use the coverage figure for each.</p>
+
+      <h3>Find coverage for the exact bag, pail, or kit</h3>
+      <p>Look for square feet per package in the manufacturer’s chart. Match the product, package size, tile dimensions, tile thickness or depth used by the chart, and grout joint width. If the chart values don’t match your installation, use the manufacturer’s calculator or get a coverage figure for your layout.</p>
+      <div class="formula">
+        <p><strong>For each area:</strong> tiled square feet ÷ chart square feet per package</p>
+        <p><strong>Packages to buy:</strong> round up [sum of package equivalents × (1 + extra % ÷ 100)]</p>
+      </div>
+      <p>Round once after adding the areas that share the same grout and package size. Calculate different products or colors separately. If each area requires its own unopened package, run a separate estimate for each.</p>
+
+      <h3>Estimate grout joint volume from dimensions</h3>
+      <p>The volume method uses a repeating grid of rectangular tiles, one joint width in both directions, and a uniform fill depth. Use the measured tile face size. For example, measure one tile in a mosaic sheet rather than using the dimensions of the whole sheet.</p>
+      <div class="formula">
+        <p><strong>Joint share:</strong> G × (L + W + G) ÷ [(L + G) × (W + G)]</p>
+        <p><strong>Joint volume in cubic inches:</strong> tiled sq ft × 144 × joint share × filled depth in inches</p>
+        <p>L and W are the tile face length and width. G is the joint width. All three dimensions are in inches.</p>
+      </div>
+      <p>The joint-share formula counts each crossing once. Use it to estimate interior joint volume for regular rectangular layouts. Small borders, beveled tile edges, and irregular stone can change the actual volume. To turn a volume into a purchase quantity, use the grout manufacturer’s coverage or mixed yield for that specific product.</p>
+
+                  <p class="next-tool">Still figuring out how many tiles to buy? Use the <a href={calculatorHref('tile')}>{calculators.tile.label}</a> for tile quantities, then enter the finished surface area here for grout.</p>
+    </section>
+
+    <section class="card content" id="worked-example" aria-labelledby="example-title">
+      <h2 id="example-title">Worked example using a 25 lb grout bag</h2>
+      <p>The <a href="https://www.custombuildingproducts.com/products/polyblendplus-sanded-grout-2">CUSTOM Polyblend Plus Sanded Grout chart</a> lists these coverages at a 1/8-inch joint width. Select <strong>Load example</strong> to calculate either method using the same two tiled areas.</p>
+
+      <div class="table-scroll" tabindex="0" role="region" aria-label="Grout coverage example">
+        <table>
+          <caption>Two tile sizes using the same grout and package</caption>
+          <thead>
+            <tr>
+              <th scope="col">Tile size</th>
+              <th scope="col">Tiled area</th>
+              <th scope="col">Chart coverage</th>
+              <th scope="col">Bag equivalent</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <th scope="row">6 × 6 × 1/4 in</th>
+              <td>150 sq ft</td>
+              <td>266 sq ft per bag</td>
+              <td>0.5639</td>
+            </tr>
+            <tr>
+              <th scope="row">12 × 24 × 3/8 in</th>
+              <td>120 sq ft</td>
+              <td>461 sq ft per bag</td>
+              <td>0.2603</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <p>The combined requirement is about 0.8242 bags. Adding 10% brings it to about 0.9066 bags, so the estimate is <strong>1 whole 25 lb bag</strong>. For the separate volume estimate, the example assumes filled depths of 1/4 inch and 3/8 inch, giving approximately <strong>350.01 cubic inches</strong> including the allowance.</p>
+    </section>
+
+    <section class="card content" id="faq" aria-labelledby="faq-title">
+      <h2 id="faq-title">Grout calculator questions</h2>
+
+      <details>
+        <summary>How many square feet does a bag of grout cover?</summary>
+        <p>Coverage depends on the grout product, package size, tile dimensions, joint width, and depth. For example, the same 25 lb bag in the worked example covers 266 sq ft with the 6 × 6 × 1/4 in tile or 461 sq ft with the 12 × 24 × 3/8 in tile at the same joint width.</p>
+      </details>
+
+      <details>
+        <summary>How much grout do I need for 100 square feet?</summary>
+        <p>Divide 100 by the matching chart coverage. At 80 sq ft per package, 100 ÷ 80 = 1.25 packages. With 10% extra, that becomes 1.375, so buy 2 packages.</p>
+      </details>
+
+      <details>
+        <summary>Can I estimate grout for a backsplash and floor together?</summary>
+        <p>Yes, if they use grout from the same product and package size. Enter each area separately with its own chart coverage. That includes cases where the tile sizes or joint widths differ.</p>
+      </details>
+
+      <details>
+        <summary>Should I use tile thickness for the grout depth?</summary>
+        <p>Use the depth of the space you expect to fill for the volume estimate. When buying from a coverage chart, follow the chart’s own thickness or depth convention. For regrouting, use the planned fill depth and follow the product’s instructions for joint preparation.</p>
+      </details>
+
+      <details>
+        <summary>Can I use this for epoxy grout or premixed grout?</summary>
+        <p>Yes. Use the published square feet per kit or per pail for the exact product. Select the corresponding package type so the result matches the way it’s sold.</p>
+      </details>
+    </section>
+
+    <section class="card content" aria-labelledby="references-title">
+      <h2 id="references-title">Grout coverage references</h2>
+      <ul>
+        <li><a href="https://www.custombuildingproducts.com/products/polyblendplus-sanded-grout-2">CUSTOM Polyblend Plus Sanded Grout coverage chart</a></li>
+        <li><a href="https://www.laticrete.com/support-and-training/downloads-and-faq/faqs/planning-a-job/cement-grouts">LATICRETE cement grout estimating guidance</a></li>
+        <li><a href="https://www.mapei.com/it/en/tools-and-downloads/tools/product-calculator">MAPEI grout volume and product density calculator</a></li>
+      </ul>
+    </section>
+  </div>
+
+  <template id="area-template">
+    <fieldset class="area" data-area>
+      <legend data-area-title>Tiled area</legend>
+      <div class="fields">
+        <label>
+          Tiled surface (sq ft)
+          <input data-square-feet type="number" inputmode="decimal" min="0.001" max="100000000" step="any" required />
+        </label>
+        <label data-chart-label>
+          Chart coverage (sq ft per package)
+          <input data-coverage type="number" inputmode="decimal" min="0.001" max="100000000" step="any" required />
+        </label>
+      </div>
+
+      <fieldset class="geometry" data-geometry hidden disabled>
+        <legend>Tile and joint dimensions</legend>
+        <div class="fields">
+          {dimensions.map(({ key, label, example }) => (
+            <label>
+              {label} (in)
+              <input type="text" data-dimension={key} placeholder={`e.g. ${example}`} autocomplete="off" required />
+            </label>
+          ))}
+        </div>
+        <p class="hint">Enter decimals or fractions such as 0.125, 1/8, or 11 7/8.</p>
+      </fieldset>
+
+      <button type="button" class="button plain remove" data-remove>Remove area</button>
+    </fieldset>
+  </template>
+</Layout>
+
+<script>
+      const form = document.querySelector<HTMLFormElement>("#grout-form")!;
+      const mode = document.querySelector<HTMLSelectElement>("#method-select")!;
+      const methodHelp = document.getElementById("method-help")!;
+      const packageInputs = document.querySelector<HTMLFieldSetElement>("#purchase-inputs")!;
+      const packageType = document.querySelector<HTMLSelectElement>("#package-type")!;
+      const packagePrice = document.querySelector<HTMLInputElement>("#package-price")!;
+      const allowanceInput = document.querySelector<HTMLInputElement>("#allowance")!;
+
+      const areas = document.getElementById("areas")!;
+      const template = document.querySelector<HTMLTemplateElement>("#area-template")!;
+      const addButton = document.querySelector<HTMLButtonElement>("#add-area")!;
+      const exampleButton = document.querySelector<HTMLButtonElement>("#example-button")!;
+      const exampleNote = document.getElementById("example-note")!;
+      const calculateButton = document.querySelector<HTMLButtonElement>("#calculate")!;
+      const resetButton = document.querySelector<HTMLButtonElement>("#reset")!;
+      const error = document.getElementById("form-error")!;
+
+      const results = document.getElementById("results")!;
+      const placeholder = document.getElementById("result-placeholder")!;
+      const details = document.getElementById("result-details")!;
+      const costRow = document.getElementById("cost-row")!;
+      const breakdown = document.getElementById("area-breakdown")!;
+
+      const decimal = new Intl.NumberFormat("en-US", { maximumFractionDigits: 2 });
+      const equivalents = new Intl.NumberFormat("en-US", { maximumFractionDigits: 4 });
+      const whole = new Intl.NumberFormat("en-US", { maximumFractionDigits: 0 });
+      const currency = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" });
+      const litersPerCubicInch = 0.016387064;
+
+      const example = [
+        { area: "150", coverage: "266", length: "6", width: "6", joint: "1/8", depth: "1/4" },
+        { area: "120", coverage: "461", length: "12", width: "24", joint: "1/8", depth: "3/8" },
+      ];
+
+      function setText(id: string, text: string) {
+        document.getElementById(id)!.textContent = text;
+      }
+
+      function showAmount(value: number, unit: string) {
+        return value > 0 && value < 0.01
+          ? `< 0.01 ${unit}`
+          : `${decimal.format(value)} ${unit}`;
+      }
+
+      function showEquivalent(value: number) {
+        return value > 0 && value < 0.0001 ? "< 0.0001" : equivalents.format(value);
+      }
+
+      function areaRows() {
+        return Array.from(areas.querySelectorAll<HTMLFieldSetElement>("[data-area]"));
+      }
+
+      function clearResult(message = "Enter your tiled area and product coverage, or choose joint volume to estimate from measurements.") {
+        details.hidden = true;
+        placeholder.hidden = false;
+        placeholder.textContent = message;
+        error.hidden = true;
+        error.textContent = "";
+        form.querySelector("[aria-invalid]")?.removeAttribute("aria-invalid");
+      }
+
+      function syncArea(row: HTMLFieldSetElement) {
+        const useVolume = mode.value === "volume";
+        const chartLabel = row.querySelector<HTMLLabelElement>("[data-chart-label]")!;
+        const chartInput = row.querySelector<HTMLInputElement>("[data-coverage]")!;
+        const geometry = row.querySelector<HTMLFieldSetElement>("[data-geometry]")!;
+
+        chartLabel.hidden = useVolume;
+        chartInput.disabled = useVolume;
+        geometry.hidden = !useVolume;
+        geometry.disabled = !useVolume;
+      }
+
+      function syncMethod() {
+        const useVolume = mode.value === "volume";
+        packageInputs.disabled = useVolume;
+        packageInputs.hidden = useVolume;
+        methodHelp.textContent = useVolume
+          ? "Enter measurements in inches for rectangular tiles with uniform joints."
+          : "Enter coverage for the exact product and package size you’re buying. Add one area for each different chart row.";
+        areaRows().forEach(syncArea);
+      }
+
+      function labelAreas() {
+        const rows = areaRows();
+        rows.forEach((row, index) => {
+          const label = `Tiled area ${index + 1}`;
+          row.querySelector("[data-area-title]")!.textContent = label;
+          const remove = row.querySelector<HTMLButtonElement>("[data-remove]")!;
+          remove.hidden = rows.length === 1;
+          remove.setAttribute("aria-label", `Remove ${label.toLowerCase()}`);
+        });
+      }
+
+      function addArea() {
+        const row = template.content.firstElementChild!.cloneNode(true) as HTMLFieldSetElement;
+        row.querySelector<HTMLButtonElement>("[data-remove]")!.addEventListener("click", () => {
+          row.remove();
+          labelAreas();
+          exampleNote.hidden = true;
+          clearResult();
+          addButton.focus();
+        });
+        areas.append(row);
+        syncArea(row);
+        labelAreas();
+        return row;
+      }
+
+      function parseInches(text: string) {
+        const value = text.trim();
+        const fraction = /^(?:(\d+)[ -]+)?(\d+)\s*\/\s*(\d+)$/.exec(value);
+        if (fraction) {
+          return Number(fraction[1] ?? 0) + Number(fraction[2]) / Number(fraction[3]);
+        }
+        return /^(?:\d+(?:\.\d*)?|\.\d+)$/.test(value) ? Number(value) : NaN;
+      }
+
+      function jointVolume(area: number, length: number, width: number, joint: number, depth: number) {
+        const jointShare = joint * (length + width + joint) / ((length + joint) * (width + joint));
+        return 144 * area * jointShare * depth;
+      }
+
+      function roundPackages(value: number) {
+        const nearest = Math.round(value);
+        const tolerance = value * Number.EPSILON * 4;
+        // Keep exact whole-package results stable across decimal arithmetic.
+        return nearest > 0 && Math.abs(value - nearest) <= tolerance
+          ? nearest
+          : Math.ceil(value);
+      }
+
+      form.addEventListener("submit", (event) => {
+        event.preventDefault();
+        clearResult();
+
+        const useVolume = mode.value === "volume";
+        const allowance = allowanceInput.valueAsNumber;
+        let totalArea = 0;
+        let baseQuantity = 0;
+        const items: HTMLLIElement[] = [];
+
+        for (const [index, row] of areaRows().entries()) {
+          const area = row.querySelector<HTMLInputElement>("[data-square-feet]")!.valueAsNumber;
+          let quantity: number;
+          let explanation: string;
+
+          if (useVolume) {
+            const inputs = Array.from(row.querySelectorAll<HTMLInputElement>("[data-dimension]"));
+            const values = inputs.map((input) => parseInches(input.value));
+            const invalid = values.findIndex((value) => !Number.isFinite(value) || value < 0.0001 || value > 1200);
+
+            if (invalid !== -1) {
+              const input = inputs[invalid];
+              const label = input.closest("label")!.textContent!.trim();
+              error.textContent = `Tiled area ${index + 1}: ${label} must be between 0.0001 and 1,200 inches. Enter a decimal or a fraction such as 1/8.`;
+              error.hidden = false;
+              input.setAttribute("aria-invalid", "true");
+              input.focus();
+              return;
+            }
+
+            const [length, width, joint, depth] = values;
+            quantity = jointVolume(area, length, width, joint, depth);
+            explanation = showAmount(quantity, "cu in");
+          } else {
+            const coverage = row.querySelector<HTMLInputElement>("[data-coverage]")!.valueAsNumber;
+            quantity = area / coverage;
+            explanation = `${showEquivalent(quantity)} package equivalent at ${showAmount(coverage, "sq ft per package")}`;
+          }
+
+          totalArea += area;
+          baseQuantity += quantity;
+          const item = document.createElement("li");
+          item.textContent = `Area ${index + 1}: ${showAmount(area, "sq ft")} · ${explanation}`;
+          items.push(item);
+        }
+
+        const orderQuantity = baseQuantity * (1 + allowance / 100);
+        setText("total-area", showAmount(totalArea, "sq ft"));
+        setText("allowance-result", `${decimal.format(allowance)}%`);
+        costRow.hidden = useVolume;
+
+        if (useVolume) {
+          setText("result-caption", "Joint volume with allowance");
+          setText("result-value", showAmount(orderQuantity, "cu in"));
+          setText("result-context", showAmount(orderQuantity * litersPerCubicInch, "L"));
+          setText("base-label", "Joint volume before allowance");
+          setText("base-value", showAmount(baseQuantity, "cu in"));
+          setText("result-note", "The area breakdown shows joint volume before allowance. Use product-specific coverage or yield to estimate packages.");
+        } else {
+          const count = roundPackages(orderQuantity);
+          const unit = packageType.value;
+          const cents = packagePrice.value === ""
+            ? undefined
+            : count * Math.round(packagePrice.valueAsNumber * 100);
+
+          setText("result-caption", "Buy");
+          setText("result-value", `${whole.format(count)} ${unit}${count === 1 ? "" : "s"}`);
+          setText("result-context", `${showEquivalent(orderQuantity)} package equivalents with allowance`);
+          setText("base-label", "Package equivalents before allowance");
+          setText("base-value", showEquivalent(baseQuantity));
+          setText("cost", cents === undefined
+            ? "Price optional"
+            : Number.isSafeInteger(cents) ? currency.format(cents / 100) : "Exceeds estimate range");
+          setText("result-note", "The area breakdown shows package equivalents before allowance. The cost covers the grout packages you would buy.");
+        }
+
+        breakdown.replaceChildren(...items);
+        placeholder.hidden = true;
+        details.hidden = false;
+        results.focus();
+      });
+
+      addButton.addEventListener("click", () => {
+        exampleNote.hidden = true;
+        clearResult();
+        addArea().querySelector<HTMLInputElement>("[data-square-feet]")!.focus();
+      });
+
+      mode.addEventListener("change", () => {
+        syncMethod();
+        clearResult("Calculate again using the selected method.");
+      });
+
+      form.addEventListener("input", (event) => {
+        if (event.target !== mode) exampleNote.hidden = true;
+        clearResult("Calculate again to apply your changes.");
+      });
+
+      exampleButton.addEventListener("click", () => {
+        areas.replaceChildren();
+        allowanceInput.value = "10";
+        packageType.value = "bag";
+        packagePrice.value = "";
+
+        for (const { area, coverage, ...geometry } of example) {
+          const row = addArea();
+          row.querySelector<HTMLInputElement>("[data-square-feet]")!.value = area;
+          row.querySelector<HTMLInputElement>("[data-coverage]")!.value = coverage;
+
+          for (const [key, value] of Object.entries(geometry)) {
+            row.querySelector<HTMLInputElement>(`[data-dimension="${key}"]`)!.value = value;
+          }
+        }
+
+        exampleNote.hidden = false;
+        form.requestSubmit();
+      });
+
+      form.addEventListener("reset", () => {
+        window.setTimeout(() => {
+          areas.replaceChildren();
+          addArea();
+          syncMethod();
+          exampleNote.hidden = true;
+          clearResult();
+        }, 0);
+      });
+
+      document.getElementById("print-result")!.addEventListener("click", () => window.print());
+
+      addArea();
+      syncMethod();
+      for (const button of [addButton, exampleButton, calculateButton, resetButton]) {
+        button.disabled = false;
+      }
+    </script>
+
+    <style>
+      :global(*) { box-sizing: border-box; }
+      :global(html) { background: #f6f5ef; color-scheme: light; scroll-padding-top: 1rem; }
+      :global(body) {
+        margin: 0;
+        color: #202c24;
+        font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+        line-height: 1.6;
+      }
+      :global([hidden]) { display: none !important; }
+      :global(:focus-visible) { outline: 3px solid #9d5515; outline-offset: 3px; }
+      a { color: #28533a; text-underline-offset: 0.19em; }
+      .wrap { width: min(100% - 2rem, 72rem); margin-inline: auto; }
+
+      .worksheet {
+        display: grid;
+        grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr);
+        align-items: start;
+        gap: 1.25rem;
+        margin-block: 1.4rem;
+      }
+      .card {
+        min-width: 0;
+        padding: clamp(1rem, 3vw, 1.65rem);
+        border: 1px solid #dce1d8;
+        border-radius: 1rem;
+        background: #fff;
+        box-shadow: 0 0.35rem 1.1rem #1c2b2309;
+      }
+      .panel-heading {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: space-between;
+        align-items: center;
+        gap: 0.6rem;
+        margin-bottom: 0.9rem;
+      }
+      .panel-heading h2 { margin: 0; }
+
+      h2, h3, legend { line-height: 1.25; font-weight: 800; }
+      h2 { margin: 0 0 0.7rem; font-size: clamp(1.32rem, 3vw, 1.65rem); }
+      h3 { margin: 0 0 0.4rem; font-size: 1.12rem; }
+      p { margin: 0 0 0.85rem; }
+      .muted, .hint { color: #48564c; }
+      .hint { font-size: 0.91rem; }
+      label + .hint { margin-top: 0.42rem; }
+      fieldset { min-width: 0; padding: 0; margin: 0; border: 0; }
+      .form-section { margin-top: 1.25rem; padding-top: 0.45rem; }
+      .form-section > legend { font-size: 1.12rem; }
+      #areas { display: grid; gap: 0.8rem; margin-bottom: 0.65rem; }
+      .area { padding: 0.7rem 0.85rem; border: 1px solid #dce1d8; border-radius: 0.7rem; background: #f6f7f3; }
+      .area > legend { padding-inline: 0.35rem; }
+      .geometry { margin-top: 0.7rem; }
+      .geometry legend { padding: 0 0 0.35rem; font-size: 0.93rem; }
+      .geometry .hint { margin: 0.4rem 0 0; }
+      .fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.7rem; }
+      label { display: block; font-size: 0.92rem; font-weight: 700; }
+      input, select {
+        display: block;
+        width: 100%;
+        min-width: 0;
+        min-height: 2.75rem;
+        margin-top: 0.3rem;
+        padding: 0.5rem 0.6rem;
+        border: 1px solid #8a988d;
+        border-radius: 0.55rem;
+        color: inherit;
+        background: #fff;
+        font: inherit;
+        font-size: 1rem;
+        font-weight: 500;
+      }
+      .actions { display: flex; flex-wrap: wrap; gap: 0.55rem; margin-top: 0.9rem; }
+      .button {
+        min-height: 2.75rem;
+        padding: 0.5rem 0.85rem;
+        border: 1px solid transparent;
+        border-radius: 0.55rem;
+        font: inherit;
+        font-weight: 750;
+        cursor: pointer;
+      }
+      .button:disabled { opacity: 0.55; cursor: default; }
+      .primary { background: #1c2b23; color: #fff; }
+      .primary:hover:not(:disabled) { background: #2d4938; }
+      .secondary { border-color: #aebcaf; color: #24442f; background: #f6f7f3; }
+      .plain { color: #274b34; background: transparent; }
+      .secondary:hover:not(:disabled), .plain:hover:not(:disabled) { background: #e8eee7; }
+      .remove { margin-top: 0.3rem; padding-inline: 0.4rem; font-size: 0.88rem; }
+      .example-note { padding: 0.65rem 0.8rem; border-radius: 0.6rem; background: #eef2e9; font-size: 0.92rem; }
+      .error { padding: 0.65rem 0.8rem; border-left: 3px solid #a22d23; background: #fceeea; color: #7c261d; }
+
+      .result-card { border-top: 0.24rem solid #f0b366; }
+      .quantity { padding: 0.8rem 1rem; border-radius: 0.65rem; background: #f0b366; overflow-wrap: anywhere; }
+      .quantity strong {
+        display: block;
+        padding-block: 0.15rem;
+        font-size: clamp(1.75rem, 5vw, 2.7rem);
+        line-height: 1.12;
+        letter-spacing: -0.045em;
+      }
+      .quantity span { font-weight: 700; }
+      .totals { margin: 0.6rem 0 1rem; }
+      .totals > div {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) minmax(0, 0.85fr);
+        gap: 0.5rem;
+        padding-block: 0.4rem;
+        border-bottom: 1px solid #e1e6df;
+      }
+      .totals dd { margin: 0; text-align: right; font-weight: 750; overflow-wrap: anywhere; }
+      #area-breakdown { margin: 0.45rem 0 0.85rem; padding-left: 1.5rem; }
+
+      .guide { display: grid; gap: 1rem; margin-block: 0 2.5rem; }
+      .content h3 { margin-top: 1.1rem; }
+      .content > :last-child { margin-bottom: 0; }
+      .formula, .next-tool {
+        padding: 0.65rem 0.85rem;
+        margin: 0 0 0.85rem;
+        border-left: 3px solid #bf7633;
+        border-radius: 0 0.5rem 0.5rem 0;
+        background: #f6f5ef;
+      }
+      .formula p { margin: 0.25rem 0; }
+      .table-scroll { overflow-x: auto; margin-bottom: 0.85rem; }
+      table { width: 100%; min-width: 32rem; border-collapse: collapse; }
+      caption { padding-bottom: 0.35rem; text-align: left; font-size: 0.9rem; color: #48564c; }
+      th, td { padding: 0.5rem 0.65rem; text-align: left; border-bottom: 1px solid #dce1d8; }
+      thead { background: #eef2e9; }
+      .content details { padding-block: 0.65rem; border-top: 1px solid #dce1d8; }
+      .content details p { margin: 0.4rem 0 0; }
+      summary { cursor: pointer; font-weight: 750; }
+
+      @media (max-width: 49rem) {
+        .worksheet { grid-template-columns: minmax(0, 1fr); }
+      }
+
+      @media (max-width: 31rem) {
+        .fields { grid-template-columns: minmax(0, 1fr); }
+      }
+
+      @media print {
+        :global(html), :global(body) { background: #fff; }
+        .site-header, .jm-breadcrumb, .site-footer, .skip, form, .guide, #print-result { display: none !important; }
+        .wrap { width: 100%; }
+        .worksheet { display: block; margin: 0; }
+        .result-card { border: 0; padding: 0; box-shadow: none; }
+        .quantity { border: 1px solid #777; background: #fff; }
+      }
+    </style>

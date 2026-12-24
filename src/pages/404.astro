@@ -1,0 +1,15 @@
+---
+import Layout from '../layouts/Layout.astro';
+import { directoryHref } from '../lib/calculators';
+---
+<Layout
+  current="missing"
+  title="Page not found | Jobsite Math"
+  description="Find the construction calculator you were looking for in the Jobsite Math calculator directory."
+  heading="Page not found"
+  intro="This address doesn’t point to a page. You can find every Jobsite Math tool in the calculator directory."
+>
+  <div class="jm-wrap jm-missing">
+    <a class="jm-forward" href={directoryHref}>Go to the calculator directory <span aria-hidden="true">→</span></a>
+  </div>
+</Layout>

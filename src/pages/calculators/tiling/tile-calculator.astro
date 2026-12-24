@@ -1,0 +1,708 @@
+---
+import Layout from '../../../layouts/Layout.astro';
+import LoadExample from '../../../components/LoadExample.astro';
+import { calculatorHref } from '../../../lib/calculators';
+
+const title = 'Tile Calculator: Boxes, Grout & Layout | Jobsite Math';
+
+const description =
+  'Calculate how many boxes of floor or wall tile you need, estimate grout packages, and check border cuts for a centered tile layout.';
+---
+
+<Layout current="tile" heading={"Tile calculator"} intro={"Find how many boxes of floor or wall tile to buy, estimate grout, and check the cuts at the edges of a straight layout."} {title} {description}>
+  <section class="wrap workspace jm-worksheet" id="calculator" tabindex="-1" aria-labelledby="calc-title">
+    <form class="panel jm-card" id="tile-form" novalidate>
+      <div class="panel-heading">
+        <div>
+          <h2 id="calc-title">Measure the areas you’ll tile</h2>
+          <p class="hint">Group surfaces that use the same tile product. Estimate different tile sizes, colors, or box coverages separately.</p>
+        </div>
+        <LoadExample id="example" />
+      </div>
+
+      <div id="areas"></div>
+      <button class="secondary" type="button" id="add-area">
+        <span aria-hidden="true">+</span> Add floor or wall area
+      </button>
+
+      <p class="hint" id="subtract-help">Deduct areas you won’t tile. If you already measured only the surface receiving tile, leave the deduction at zero.</p>
+
+      <fieldset class="options">
+        <legend>Tile box and waste allowance</legend>
+        <div class="fields">
+          <label>Coverage per box (ft²)
+            <input name="box-coverage" type="number" min="0" step="any" required aria-describedby="box-help" />
+          </label>
+          <label>Extra tile for cuts and spares (%)
+            <input name="extra" type="number" min="0" max="100" step="any" value="0" />
+          </label>
+          <label>Pieces per box
+            <input name="pieces" type="number" min="1" step="1" placeholder="Optional" />
+          </label>
+          <label>Price per box ($)
+            <input name="tile-price" type="number" min="0" step="any" placeholder="Optional" />
+          </label>
+        </div>
+        <p class="hint" id="box-help">Use the coverage printed for one box. For mosaic tile, enter sheets per box if you want the piece count to represent sheets.</p>
+      </fieldset>
+
+      <details class="options" id="grout-options">
+        <summary>Estimate grout packages</summary>
+        <div class="fields">
+          <label>Grout coverage per package (ft²)
+            <input name="grout-coverage" type="number" min="0" step="any" placeholder="Optional" />
+          </label>
+          <label>Grout area (ft²)
+            <input name="grout-area" type="number" min="0" step="any" placeholder="Same as net tiled area" />
+          </label>
+          <label>Extra grout for losses (%)
+            <input name="grout-extra" type="number" min="0" max="100" step="any" value="0" />
+          </label>
+          <label>Price per grout package ($)
+            <input name="grout-price" type="number" min="0" step="any" placeholder="Optional" />
+          </label>
+        </div>
+        <p class="hint">Get coverage from your grout manufacturer’s chart or calculator for the package size, tile dimensions, and joint width and depth you’re using. Leave grout area blank to use all net tiled area. Tile cuts and spare tiles do not add to the area to grout.</p>
+      </details>
+
+      <div class="actions">
+        <button class="primary" type="submit">Calculate tile</button>
+        <button class="text-button" type="reset">Reset</button>
+      </div>
+
+      <p class="error" id="estimate-error" role="alert" hidden></p>
+      <noscript><p>Enable JavaScript to use the calculators. The formula and example are below.</p></noscript>
+    </form>
+
+    <aside class="panel jm-card result-panel" aria-labelledby="result-title">
+      <h2 id="result-title" tabindex="-1">Your tile estimate</h2>
+      <p class="hint" id="empty">Enter your dimensions and box coverage to calculate the number of boxes.</p>
+
+      <div id="estimate" hidden>
+        <div class="headline"><strong id="box-count"></strong><span id="box-label">boxes to order</span></div>
+        <dl class="results" id="tile-results"></dl>
+
+        <section class="grout-result" id="grout-result" aria-labelledby="grout-title" hidden>
+          <h3 id="grout-title">Grout estimate</h3>
+          <dl class="results" id="grout-results"></dl>
+        </section>
+
+        <p class="hint">Box counts are area estimates. Check the actual tile layout for cuts, edges, patterns, and reusable offcuts. Prices cover entered materials only, before tax and delivery.</p>
+        <div class="actions result-actions">
+          <a class="secondary" href="#breakdown">View area breakdown</a>
+          <button class="secondary" id="print" type="button">Print estimate</button>
+        </div>
+      </div>
+
+      <p class="hint privacy">Your project measurements and prices stay in this browser.</p>
+    </aside>
+
+    <section class="panel breakdown" id="breakdown" aria-labelledby="breakdown-title" hidden>
+      <h2 id="breakdown-title">Tile square footage by area</h2>
+      <div class="table-scroll" tabindex="0" role="region" aria-label="Tile area and deductions for each surface">
+        <table>
+          <caption>Surface measurements before extra tile for cuts and spares.</caption>
+          <thead>
+            <tr>
+              <th scope="col">Surface</th>
+              <th scope="col">Measured area</th>
+              <th scope="col">Deduction</th>
+              <th scope="col">Area to tile</th>
+            </tr>
+          </thead>
+          <tbody id="area-rows"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <p class="sr-only" id="status" role="status"></p>
+  </section>
+
+  <section class="wrap guide" id="layout-check" aria-labelledby="layout-title">
+    <div class="panel">
+      <h2 id="layout-title">Centered tile layout check</h2>
+      <p class="hint">Check a straight grid on one rectangular surface. Enter actual tile dimensions in the orientation you’ll install, not just the nominal size on the box.</p>
+
+      <form id="layout-form" novalidate>
+        <div class="fields">
+          <label>Surface length (in)
+            <input name="span-length" type="number" min="0" step="any" />
+          </label>
+          <label>Surface width (in)
+            <input name="span-width" type="number" min="0" step="any" />
+          </label>
+          <label>Tile side along surface length (in)
+            <input name="tile-length" type="number" min="0" step="any" />
+          </label>
+          <label>Tile side along surface width (in)
+            <input name="tile-width" type="number" min="0" step="any" />
+          </label>
+          <label>Joint width between tiles (in)
+            <input name="joint" type="number" min="0" step="any" />
+          </label>
+          <label>Clearance at each perimeter edge (in)
+            <input name="edge" type="number" min="0" step="any" />
+          </label>
+        </div>
+
+        <button class="primary" type="submit">Check tile layout</button>
+        <p class="error" id="layout-error" role="alert" hidden></p>
+      </form>
+
+      <div id="layout-result" hidden>
+        <dl class="results" id="layout-lines"></dl>
+        <p class="hint">Positions include full and cut tiles. The count does not account for reusing an offcut in a second position. This straight grid excludes diagonal, staggered, and mixed-size patterns.</p>
+      </div>
+      <p id="layout-status" class="sr-only" role="status"></p>
+    </div>
+
+    <aside class="example-card">
+      <h3>What the layout check tells you</h3>
+      <p>It reserves your perimeter clearance, fits the grid, and divides the remaining tile width equally between opposite edges. If only one tile fits on an axis, it reports the width of that single piece.</p>
+      <p>For a 120 × 96 in surface, actual 11.875 in square tile, 0.125 in joints, and 0.25 in clearance at each edge, the checker gives <strong>10 × 8 positions</strong> and <strong>11.6875 in border cuts</strong> along both axes.</p>
+    </aside>
+  </section>
+
+  <section class="wrap guide method" id="method" aria-labelledby="method-title">
+    <div>
+      <h2 id="method-title">How many boxes of tile do I need?</h2>
+      <ol>
+        <li><strong>Measure the area you’ll tile.</strong> Multiply length by width for each flat surface. Break an irregular floor or backsplash into rectangles that don’t overlap.</li>
+        <li><strong>Subtract excluded space.</strong> Deduct openings or fixed footprints you’re leaving untiled. Add the net areas that use the same tile product.</li>
+        <li><strong>Add your tile allowance.</strong> Multiply the total by 1 plus the waste percentage as a decimal. Choose the extra based on the cuts, pattern, breakage risk, and spares you want.</li>
+        <li><strong>Round up to whole boxes.</strong> Divide by the labeled coverage per box and round up. Check edge cuts before ordering.</li>
+      </ol>
+      <p>See <a href="https://www.homedepot.com/c/ah/how-to-lay-out-tile/9ba683603be9fa5395fab9035335ddf">Home Depot’s tile measuring guide</a> and <a href="https://www.daltile.com/how-to/floor-patterns">Daltile’s tile pattern guide</a>. For grout, use the applicable <a href="https://www.mapei.com/it/en/tools-and-downloads/tools/product-calculator">MAPEI estimator</a> or <a href="https://www.custombuildingproducts.com/products/prism-scg-ultimate-performance-premixed-grout">manufacturer coverage chart</a>.</p>
+    </div>
+
+    <aside class="example-card">
+      <h3>Worked example: a floor and backsplash</h3>
+      <p>A 12 × 10 ft floor and an 8 × 2 ft backsplash using the same tile total <strong>136 ft²</strong>. With an illustrative 10% tile allowance, the target is <strong>149.6 ft²</strong>.</p>
+      <p>At <strong>14.5 ft² per box</strong>, order <strong>11 boxes</strong>, giving 159.5 ft² of labeled coverage. Using an illustrative grout coverage of 75 ft² per package, the 136 ft² tiled surface takes <strong>2 grout packages</strong> before any separate grout allowance.</p>
+    </aside>
+  </section>
+
+  <section class="wrap faq" id="faq" aria-labelledby="faq-title">
+    <h2 id="faq-title">Tile calculator FAQs</h2>
+
+    <details>
+      <summary>How many boxes of tile do I need for 100 square feet?</summary>
+      <p>With an illustrative 10% allowance, the target is 110 ft². If one box covers 12 ft², divide 110 by 12 and round up to 10 boxes. Use the coverage printed on your product’s box.</p>
+    </details>
+
+    <details>
+      <summary>Should I use the tile size or coverage per box?</summary>
+      <p>Use labeled box coverage for ordering. Use the measured tile size for layout because the actual dimensions can differ from the nominal size.</p>
+    </details>
+
+    <details>
+      <summary>Can I use one estimate for a floor and a shower wall?</summary>
+      <p>You can combine their tile quantities if both use the same product. Check the grout requirements separately if either surface uses a different grout, tile size, or joint size.</p>
+    </details>
+
+    <details>
+      <summary>How much grout do I need for my tile?</summary>
+      <p>Find the package coverage for your exact grout and tile and joint dimensions. Divide the surface area to grout by that coverage and round up. Follow your product guidance when choosing a separate allowance.</p>
+    </details>
+
+    <details>
+      <summary>Does the layout check tell me exactly how many tiles to buy?</summary>
+      <p>It reports placement positions and end cuts for one centered straight grid. Use the box estimator for ordering, then check whether your actual layout lets you reuse cut pieces.</p>
+    </details>
+  </section>
+
+  <section class="wrap related" aria-labelledby="related-title">
+    <h2 id="related-title">Related flooring and grout calculators</h2>
+    <p>Use the <a href={calculatorHref('grout')}>tile grout calculator</a> to estimate whole packages from your product’s coverage chart.</p>
+    <p>The <a href={calculatorHref('flooring')}>flooring carton calculator</a> compares one shared order with buying cartons room by room.</p>
+  </section>
+
+  <template id="area-template">
+    <fieldset class="area">
+      <legend></legend>
+      <div class="fields">
+        <label>Surface name
+          <input name="label" type="text" maxlength="80" placeholder="e.g. Bathroom floor" />
+        </label>
+        <label>Measurement type
+          <select name="shape">
+            <option value="rectangle">Length × width or height</option>
+            <option value="known">Known square footage</option>
+          </select>
+        </label>
+        <label data-shape="rectangle">Length (ft)
+          <input name="length" type="number" min="0" step="any" />
+        </label>
+        <label data-shape="rectangle">Width or height (ft)
+          <input name="width" type="number" min="0" step="any" />
+        </label>
+        <label data-shape="known" hidden>Known area (ft²)
+          <input name="area" type="number" min="0" step="any" disabled />
+        </label>
+        <label>Untiled area to deduct (ft²)
+          <input name="deduct" type="number" min="0" step="any" value="0" aria-describedby="subtract-help" />
+        </label>
+      </div>
+      <button class="text-button remove" type="button">Remove area</button>
+    </fieldset>
+  </template>
+</Layout>
+
+<script>
+  type Area = { label: string; gross: number; deduct: number; net: number };
+  type Line = [label: string, value: string];
+
+  const byId = (id: string) => document.getElementById(id)!;
+  const form = document.querySelector<HTMLFormElement>('#tile-form')!;
+  const layoutForm = document.querySelector<HTMLFormElement>('#layout-form')!;
+  const template = document.querySelector<HTMLTemplateElement>('#area-template')!;
+  const groutOptions = document.querySelector<HTMLDetailsElement>('#grout-options')!;
+  const add = document.querySelector<HTMLButtonElement>('#add-area')!;
+  const areas = byId('areas');
+  const estimate = byId('estimate');
+  const breakdown = byId('breakdown');
+  const empty = byId('empty');
+  const error = byId('estimate-error');
+  const initial = empty.textContent ?? '';
+
+  const decimal = new Intl.NumberFormat('en-US', { maximumFractionDigits: 4 });
+  const money = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' });
+
+  const field = (parent: ParentNode, name: string) =>
+    parent.querySelector<HTMLInputElement>(`input[name="${name}"]`)!;
+
+  const select = (parent: ParentNode, name: string) =>
+    parent.querySelector<HTMLSelectElement>(`select[name="${name}"]`)!;
+
+  function format(value: number) {
+    return value > 0 && value < 0.00005 ? '<0.0001' : decimal.format(value);
+  }
+
+  function text(id: string, value: string) {
+    byId(id).textContent = value;
+  }
+
+  function read(
+    input: HTMLInputElement,
+    label: string,
+    { optional = false, zero = false, max = Infinity, whole = false } = {},
+  ) {
+    if (optional && input.value === '' && !input.validity.badInput) return undefined;
+
+    const value = input.valueAsNumber;
+    if (!Number.isFinite(value) || (zero ? value < 0 : value <= 0) ||
+      value > max || (whole && !Number.isSafeInteger(value))) {
+      const section = input.closest('details');
+      if (section) section.open = true;
+      input.focus();
+      const range = whole ? 'a positive whole number' : max === 100 ? 'a value from 0 to 100'
+        : zero ? 'zero or a positive number' : 'a positive number';
+      throw new Error(`Enter ${range} for ${label}.`);
+    }
+    return value;
+  }
+
+  function invalidate() {
+    if (!estimate.hidden) empty.textContent = 'Inputs changed. Calculate again to update the estimate.';
+    estimate.hidden = breakdown.hidden = error.hidden = true;
+    empty.hidden = false;
+    text('status', '');
+  }
+
+  function syncShape(row: HTMLFieldSetElement) {
+    const shape = select(row, 'shape').value;
+    row.querySelectorAll<HTMLElement>('[data-shape]').forEach((label) => {
+      label.hidden = label.dataset.shape !== shape;
+      label.querySelector('input')!.disabled = label.hidden;
+    });
+  }
+
+  function labelAreas() {
+    const rows = [...areas.querySelectorAll<HTMLFieldSetElement>('.area')];
+    rows.forEach((row, index) => {
+      row.querySelector('legend')!.textContent = `Area ${index + 1}`;
+      const remove = row.querySelector<HTMLButtonElement>('.remove')!;
+      remove.hidden = rows.length === 1;
+      remove.setAttribute('aria-label', `Remove area ${index + 1}`);
+    });
+  }
+
+  function addArea(focus = false) {
+    const row = template.content.firstElementChild!.cloneNode(true) as HTMLFieldSetElement;
+    const shape = select(row, 'shape');
+    shape.addEventListener('change', () => syncShape(row));
+
+    row.querySelector('.remove')!.addEventListener('click', () => {
+      row.remove();
+      labelAreas();
+      invalidate();
+      add.focus();
+    });
+
+    areas.append(row);
+    syncShape(row);
+    labelAreas();
+    if (focus) shape.focus();
+    return row;
+  }
+
+  function measure(row: HTMLFieldSetElement, index: number): Area {
+    const label = field(row, 'label').value.trim() || `Area ${index + 1}`;
+    const value = (name: string, subject: string) => read(field(row, name), `${label}: ${subject}`)!;
+    const gross = select(row, 'shape').value === 'known'
+      ? value('area', 'known area') : value('length', 'length') * value('width', 'width or height');
+
+    const deduct = read(field(row, 'deduct'), `${label}: untiled area`, { zero: true })!;
+    if (!Number.isFinite(gross) || gross <= 0) throw new Error(`${label}: check the dimensions.`);
+    if (deduct > gross) {
+      field(row, 'deduct').focus();
+      throw new Error(`${label}: the untiled area cannot exceed the measured area.`);
+    }
+    return { label, gross, deduct, net: gross - deduct };
+  }
+
+  function wholeUnits(value: number) {
+    if (value === 0) return 0;
+    const nearest = Math.round(value);
+    const tolerance = 4 * Number.EPSILON * Math.abs(value);
+    const count = nearest >= 1 && Math.abs(value - nearest) <= tolerance
+      ? nearest : Math.max(1, Math.ceil(value));
+    if (!Number.isSafeInteger(count)) throw new Error('Check the area and product coverage.');
+    return count;
+  }
+
+  function writeList(id: string, lines: Line[]) {
+    const fragment = document.createDocumentFragment();
+    for (const [label, value] of lines) {
+      const row = document.createElement('div');
+      const term = document.createElement('dt');
+      const detail = document.createElement('dd');
+      term.textContent = label;
+      detail.textContent = value;
+      row.append(term, detail);
+      fragment.append(row);
+    }
+    byId(id).replaceChildren(fragment);
+  }
+
+  function writeRows(entries: Area[]) {
+    const fragment = document.createDocumentFragment();
+    for (const area of entries) {
+      const row = document.createElement('tr');
+      const cells = [area.label, `${format(area.gross)} ft²`, `${format(area.deduct)} ft²`, `${format(area.net)} ft²`];
+
+      cells.forEach((value, index) => {
+        const cell = document.createElement(index === 0 ? 'th' : 'td');
+        if (index === 0) cell.setAttribute('scope', 'row');
+        cell.textContent = value;
+        row.append(cell);
+      });
+
+      fragment.append(row);
+    }
+    byId('area-rows').replaceChildren(fragment);
+  }
+
+  function estimateGrout(net: number) {
+    const coverageField = field(form, 'grout-coverage');
+    const coverage = read(coverageField, 'grout coverage per package', { optional: true });
+    const area = read(field(form, 'grout-area'), 'area to grout', { optional: true, zero: true });
+    const extra = read(field(form, 'grout-extra'), 'extra grout', { zero: true, max: 100 })!;
+    const price = read(field(form, 'grout-price'), 'grout price per package', { optional: true, zero: true });
+
+    if (coverage === undefined) {
+      if (area === undefined && price === undefined && extra === 0) return { lines: [] as Line[], cost: undefined };
+      groutOptions.open = true;
+      coverageField.focus();
+      throw new Error('Enter grout coverage per package to use the grout estimate.');
+    }
+
+    const groutArea = area ?? net;
+
+    if (groutArea > net) {
+      groutOptions.open = true;
+      field(form, 'grout-area').focus();
+      throw new Error('The grout area cannot exceed the net tiled area in this estimate.');
+    }
+
+    const target = groutArea * (1 + extra / 100);
+    const packages = wholeUnits(target / coverage);
+    const cost = price === undefined ? undefined : packages * price;
+    if (cost !== undefined && !Number.isFinite(cost)) throw new Error('Check the grout price.');
+
+    const lines: Line[] = [
+      ['Area to grout', `${format(groutArea)} ft²`],
+      ['Coverage target with grout allowance', `${format(target)} ft²`],
+      ['Whole grout packages', format(packages)],
+    ];
+    if (cost !== undefined) lines.push(['Estimated grout cost', money.format(cost)]);
+    return { lines, cost };
+  }
+
+  function calculate() {
+    invalidate();
+
+    try {
+      const entries = [...areas.querySelectorAll<HTMLFieldSetElement>('.area')].map(measure);
+      const net = entries.reduce((sum, area) => sum + area.net, 0);
+      const coverage = read(field(form, 'box-coverage'), 'tile coverage per box')!;
+      const extra = read(field(form, 'extra'), 'extra tile', { zero: true, max: 100 })!;
+      const pieces = read(field(form, 'pieces'), 'pieces per box', { optional: true, whole: true });
+      const price = read(field(form, 'tile-price'), 'price per box', { optional: true, zero: true });
+      const target = net * (1 + extra / 100);
+
+      if (!Number.isFinite(target) || target <= 0) throw new Error('Enter a positive area to tile.');
+
+      const boxes = wholeUnits(target / coverage);
+      const purchased = boxes * coverage;
+      const pieceCount = pieces === undefined ? undefined : boxes * pieces;
+      const tileCost = price === undefined ? undefined : boxes * price;
+
+      if (!Number.isFinite(purchased) || (pieceCount !== undefined && !Number.isSafeInteger(pieceCount)) ||
+        (tileCost !== undefined && !Number.isFinite(tileCost))) {
+        throw new Error('Check the box coverage, piece count, and price.');
+      }
+
+      const grout = estimateGrout(net);
+      const lines: Line[] = [
+        ['Net tiled area', `${format(net)} ft²`],
+        ['Tile allowance', `${format(extra)}%`],
+        ['Tile coverage target', `${format(target)} ft²`],
+        ['Labeled coverage purchased', `${format(purchased)} ft²`],
+      ];
+      if (pieceCount !== undefined) lines.push(['Pieces or sheets purchased', format(pieceCount)]);
+      if (tileCost !== undefined) lines.push(['Estimated tile cost', money.format(tileCost)]);
+      if (tileCost !== undefined && grout.cost !== undefined) {
+        const subtotal = tileCost + grout.cost;
+        if (!Number.isFinite(subtotal)) throw new Error('Check your tile and grout prices.');
+        lines.push(['Tile and grout subtotal', money.format(subtotal)]);
+      }
+
+      text('box-count', format(boxes));
+      text('box-label', boxes === 1 ? 'box to order' : 'boxes to order');
+      writeList('tile-results', lines);
+      writeList('grout-results', grout.lines);
+      byId('grout-result').hidden = grout.lines.length === 0;
+      writeRows(entries);
+
+      estimate.hidden = breakdown.hidden = false;
+      empty.hidden = true;
+      text('status', `Estimate ready. Order ${boxes} ${boxes === 1 ? 'box' : 'boxes'} of tile.`);
+
+      const heading = byId('result-title');
+      if (heading.getBoundingClientRect().bottom > window.innerHeight) heading.focus();
+    } catch (failure) {
+      error.textContent = failure instanceof Error ? failure.message : 'Check your dimensions and coverage.';
+      error.hidden = false;
+    }
+  }
+
+  function checkAxis(span: number, tile: number, joint: number, edge: number) {
+    const usable = span - 2 * edge;
+    if (usable <= 0) throw new Error('Perimeter clearances must leave a positive width and length.');
+
+    const count = wholeUnits((usable + joint) / (tile + joint));
+    if (count === 1) return { count, cut: usable };
+
+    // Keep the interior tiles full width and share the remainder between the ends.
+    const remainingForEnds = usable - (count - 2) * tile - (count - 1) * joint;
+    const cut = remainingForEnds / 2;
+    if (!Number.isFinite(cut) || cut <= 0) {
+      throw new Error('These joint and tile sizes do not leave usable edge pieces for this simple grid.');
+    }
+
+    return { count, cut: Math.min(cut, tile) };
+  }
+
+  function clearLayout() {
+    byId('layout-result').hidden = byId('layout-error').hidden = true;
+    text('layout-status', '');
+  }
+
+  layoutForm.addEventListener('input', clearLayout);
+  layoutForm.addEventListener('submit', (event) => {
+    event.preventDefault();
+    clearLayout();
+
+    try {
+      const value = (name: string, label: string, zero = false) =>
+        read(field(layoutForm, name), label, { zero })!;
+
+      const length = value('span-length', 'surface length');
+      const width = value('span-width', 'surface width');
+      const tileLength = value('tile-length', 'tile side along the surface length');
+      const tileWidth = value('tile-width', 'tile side along the surface width');
+      const joint = value('joint', 'joint width', true);
+      const edge = value('edge', 'clearance at each perimeter edge', true);
+
+      const alongLength = checkAxis(length, tileLength, joint, edge);
+      const alongWidth = checkAxis(width, tileWidth, joint, edge);
+      const positions = alongLength.count * alongWidth.count;
+
+      if (!Number.isSafeInteger(positions)) throw new Error('Check your surface and tile dimensions.');
+
+      writeList('layout-lines', [
+        ['Positions along the length', format(alongLength.count)],
+        ['Positions along the width', format(alongWidth.count)],
+        [alongLength.count === 1 ? 'Single piece along the length' : 'End piece at each length edge', `${format(alongLength.cut)} in`],
+        [alongWidth.count === 1 ? 'Single piece along the width' : 'End piece at each width edge', `${format(alongWidth.cut)} in`],
+        ['Total grid positions', format(positions)],
+      ]);
+
+      byId('layout-result').hidden = false;
+      text('layout-status', `Layout ready. ${alongLength.count} by ${alongWidth.count} tile positions.`);
+    } catch (failure) {
+      text('layout-error', failure instanceof Error ? failure.message : 'Check the layout dimensions.');
+      byId('layout-error').hidden = false;
+    }
+  });
+
+  add.addEventListener('click', () => {
+    addArea(true);
+    invalidate();
+  });
+
+  form.addEventListener('input', invalidate);
+  form.addEventListener('change', invalidate);
+  form.addEventListener('submit', (event) => {
+    event.preventDefault();
+    calculate();
+  });
+
+  form.addEventListener('reset', () => {
+    queueMicrotask(() => {
+      areas.replaceChildren();
+      addArea();
+      groutOptions.open = false;
+      invalidate();
+      empty.textContent = initial;
+    });
+  });
+
+  byId('example').addEventListener('click', () => {
+    form.reset();
+
+    queueMicrotask(() => {
+      const floor = areas.querySelector('.area')!;
+      const splash = addArea();
+
+      for (const [row, values] of [
+        [floor, { label: 'Floor', length: '12', width: '10' }],
+        [splash, { label: 'Backsplash', length: '8', width: '2' }],
+      ] as const) {
+        for (const [name, value] of Object.entries(values)) field(row, name).value = value;
+      }
+
+      field(form, 'box-coverage').value = '14.5';
+      field(form, 'extra').value = '10';
+      field(form, 'grout-coverage').value = '75';
+      groutOptions.open = true;
+      calculate();
+    });
+  });
+
+  byId('print').addEventListener('click', () => window.print());
+  addArea();
+</script>
+
+<style is:global>
+  :root {
+    --jm-ink: #1c2b23;
+    --jm-muted: #526056;
+    --jm-page: #f6f5ef;
+    --jm-line: #d7dbd0;
+    --jm-accent: #f0b366;
+    --jm-soft: #eef2e9;
+    --jm-radius: 14px;
+  }
+
+  *, *::before, *::after { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  body { margin: 0; background: var(--jm-page); color: var(--jm-ink); font: 16px/1.55 system-ui, sans-serif; }
+  h1, h2, h3, p, dl { margin: 0; }
+  h1, h2, h3 { line-height: 1.12; letter-spacing: -.035em; }
+  h2 { font-size: clamp(1.5rem, 2.8vw, 2rem); }
+  a { color: inherit; text-underline-offset: .2em; }
+  button, input, select { font: inherit; }
+  button, summary { cursor: pointer; }
+  :focus-visible { outline: 3px solid #a24913; outline-offset: 3px; }
+
+  .wrap { width: min(calc(100% - 2rem), 1160px); margin-inline: auto; }
+  .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+
+  nav a:hover, nav a[aria-current="page"] { text-decoration: underline; }
+
+  .workspace, .guide { display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr); align-items: start; gap: 1.2rem; }
+  .panel { min-width: 0; padding: clamp(1rem, 3vw, 1.75rem); border: 1px solid var(--jm-line); border-radius: var(--jm-radius); background: #fff; box-shadow: 0 4px 12px #1c2b2309; }
+  .panel-heading { display: flex; justify-content: space-between; flex-wrap: wrap; gap: .6rem 1rem; margin-bottom: 1rem; }
+  .hint { margin-top: .5rem; color: var(--jm-muted); font-size: .88rem; }
+
+  fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
+  legend { margin-bottom: .5rem; padding: 0; font-weight: 750; }
+  .area { margin-bottom: .85rem; padding: .6rem .85rem .85rem; border: 1px solid var(--jm-line); border-radius: 8px; background: var(--jm-soft); }
+  .area legend { padding-inline: .3rem; }
+  .fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .75rem; }
+  label { display: block; min-width: 0; font-size: .88rem; font-weight: 650; }
+  input, select { display: block; width: 100%; min-width: 0; min-height: 44px; margin-top: .3rem; padding: .53rem .65rem; border: 1px solid #8c998e; border-radius: 6px; background: #fff; color: var(--jm-ink); }
+  .options { margin-top: 1.2rem; padding-top: .75rem; border-top: 1px solid var(--jm-line); }
+  #grout-options .fields { margin-top: .65rem; }
+  summary { font-weight: 700; }
+
+  .actions { display: flex; flex-wrap: wrap; gap: .6rem; margin-top: 1.15rem; }
+  .primary, .secondary, .text-button { display: inline-flex; align-items: center; gap: .3rem; min-height: 42px; padding: .5rem .85rem; border-radius: 6px; font-weight: 750; }
+  .primary { border: 1px solid var(--jm-ink); background: var(--jm-ink); color: #fff; }
+  .primary:hover { background: #344c3d; }
+  .secondary { border: 1px solid #829386; background: #fff; color: var(--jm-ink); text-decoration: none; }
+  .secondary:hover { background: var(--jm-soft); }
+  .text-button { border: 0; background: transparent; color: #31533f; text-decoration: underline; align-self: flex-start; }
+  .remove { margin-top: .4rem; }
+  .error { margin-top: .8rem; padding: .65rem .75rem; background: #fceee5; color: #782f17; border-radius: 6px; }
+
+  .result-panel { border-top: 5px solid var(--jm-accent); }
+  .headline { display: flex; align-items: baseline; flex-wrap: wrap; gap: .45rem; padding-block: .75rem; font-weight: 700; }
+  .headline strong { font-size: clamp(2.3rem, 5vw, 3.6rem); letter-spacing: -.07em; line-height: 1; overflow-wrap: anywhere; }
+  .results > div { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: .5rem; border-top: 1px solid var(--jm-line); padding-block: .55rem; font-size: .9rem; }
+  .results dt { color: var(--jm-muted); }
+  .results dd { margin: 0; text-align: right; font-weight: 700; overflow-wrap: anywhere; }
+  .grout-result h3 { margin-block: 1rem .45rem; }
+  .privacy { margin-top: 1rem; }
+
+  .breakdown { grid-column: 1 / -1; }
+  .table-scroll { overflow-x: auto; margin-top: .7rem; }
+  table { width: 100%; border-collapse: collapse; font-size: .9rem; font-variant-numeric: tabular-nums; }
+  caption { padding-bottom: .4rem; text-align: left; color: var(--jm-muted); }
+  th, td { padding: .6rem; border-bottom: 1px solid var(--jm-line); text-align: left; overflow-wrap: anywhere; }
+  thead th { background: var(--jm-soft); }
+
+  .guide { padding-block: clamp(2rem, 6vw, 4rem); }
+  .method { padding-top: 0; }
+  .guide ol { padding-left: 1.3rem; }
+  .guide li { margin-block: .55rem; }
+  #layout-form { margin-top: .8rem; }
+  #layout-form .primary, #layout-result { margin-top: .75rem; }
+  .example-card { padding: 1.2rem; border: 1px solid var(--jm-line); border-radius: var(--jm-radius); background: var(--jm-soft); }
+  .example-card p, .faq p, .related p { margin-top: .65rem; }
+  .faq { padding-bottom: clamp(2rem, 5vw, 3rem); }
+  .faq h2 { margin-bottom: .55rem; }
+  .faq details { border-bottom: 1px solid var(--jm-line); padding-block: .8rem; }
+  .faq p { max-width: 70ch; }
+  .related { padding-bottom: clamp(2rem, 5vw, 3rem); }
+
+  @media (max-width: 760px) {
+    .workspace, .guide { grid-template-columns: 1fr; }
+  }
+
+  @media (max-width: 430px) {
+    .fields { grid-template-columns: 1fr; }
+
+  }
+
+  @media print {
+    body { background: #fff; }
+    .site-header, .site-footer, .skip, .jm-hero, form, .guide, .faq, .related, .result-actions, .privacy { display: none; }
+    .workspace { display: block; width: 100%; margin: 0; }
+    .panel { padding: .6rem 0; border: 0; box-shadow: none; }
+    .table-scroll { overflow: visible; }
+    tr { break-inside: avoid; }
+  }
+</style>

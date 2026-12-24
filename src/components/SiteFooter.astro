@@ -1,0 +1,21 @@
+---
+import { brand, directoryHref, type CalculatorId } from '../lib/calculators';
+import CalculatorLinks from './CalculatorLinks.astro';
+
+interface Props {
+  current?: CalculatorId;
+}
+
+const { current } = Astro.props;
+---
+<footer class="jm-footer" id="all-calculators">
+  <div class="jm-wrap">
+    <nav id="related" aria-labelledby="all-calculators-title">
+      <div class="jm-footer-heading">
+        <h2 id="all-calculators-title">{brand} calculators</h2>
+        <a class="jm-forward" href={directoryHref}>Calculator directory <span aria-hidden="true">→</span></a>
+      </div>
+      <CalculatorLinks {current} />
+    </nav>
+  </div>
+</footer>

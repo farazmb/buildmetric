@@ -1,0 +1,838 @@
+---
+import Layout from '../../../layouts/Layout.astro';
+import LoadExample from '../../../components/LoadExample.astro';
+import { calculatorHref, calculators } from '../../../lib/calculators';
+
+const title = "Brick Calculator: Wall Bricks, Mortar & Cost | Jobsite Math";
+
+const description =
+  "Calculate how many bricks you need for a wall or veneer. Subtract openings, find bricks per square foot, and estimate whole packs, mortar bags, and material cost.";
+
+const bia = "https://www.gobrick.com/media/file/10-dimensioning-and-estimating-brick-masonry.pdf";
+
+const glenGery = "https://www.glengery.com/design-channel/blogs/designing-brick-brick-sizes";
+
+const quikrete = "https://www.quikrete.com/pdfs/data_sheet-mortar%20mix%201102.pdf";
+
+const sakrete = "https://www.sakrete.com/product/mortar-mix-type-s/";
+
+const dimensions = [
+  { key: "length", label: "Brick face length", value: "7 5/8" },
+  { key: "height", label: "Brick face height", value: "2 1/4" },
+  { key: "head", label: "Head joint between brick ends", value: "3/8" },
+  { key: "bed", label: "Bed joint between courses", value: "3/8" },
+];
+---
+
+<Layout current="brick" heading={"Brick and Mortar Calculator"} intro={"Estimate bricks, packs, and mortar bags for walls and gables. Subtract openings and use your supplier’s coverage and prices."} {title} {description}>
+  <div class="wrap worksheet jm-worksheet" id="calculator" tabindex="-1">
+    <form id="brick-form" class="card jm-card" aria-labelledby="form-title">
+      <div class="panel-heading">
+        <h2 id="form-title">Estimate bricks for your wall</h2>
+        <LoadExample id="load-example" disabled />
+      </div>
+
+      <p class="example-note" id="example-note" role="status" hidden>
+        Example loaded for two walls, three openings, and a supplier quote.
+        <a href="#worked-example">See the worked example</a>.
+      </p>
+
+      <label for="coverage-method">
+        Brick coverage method
+        <select id="coverage-method" aria-describedby="coverage-help">
+          <option value="modular">US modular coursing preset</option>
+          <option value="dimensions">Calculate from brick and joint dimensions</option>
+          <option value="supplier">Enter supplier’s bricks per square foot</option>
+        </select>
+      </label>
+      <p class="hint" id="coverage-help">The modular preset uses 6.75 bricks per sq ft for an 8-inch horizontal module and three courses per 8 inches vertically.</p>
+
+      <fieldset class="form-section" id="brick-dimensions" hidden disabled>
+        <legend>Brick face and joint dimensions</legend>
+        <div class="fields">
+          {dimensions.map(({ key, label, value }) => (
+            <label>
+              {label} (in)
+              <input
+                type="text"
+                data-dimension={key}
+                value={value}
+                autocomplete="off"
+                aria-describedby="dimension-help"
+                required
+              />
+            </label>
+          ))}
+        </div>
+        <p class="hint" id="dimension-help">Enter actual brick face dimensions. Decimals and fractions work, including 0.375, 3/8, and 7 5/8.</p>
+      </fieldset>
+
+      <fieldset class="form-section" id="supplier-fields" hidden disabled>
+        <legend>Supplier coverage</legend>
+        <label for="supplier-rate">
+          Bricks per square foot
+          <input id="supplier-rate" type="number" inputmode="decimal" min="0.001" max="10000" step="any" placeholder="e.g. 5.76" required />
+        </label>
+      </fieldset>
+
+      <section class="form-section" aria-labelledby="walls-title">
+        <h3 id="walls-title">Walls and openings</h3>
+        <p class="hint" id="wall-help">Measure one layer of brickwork. Add each wall or gable separately, then enter the combined area of its doors, windows, and other openings.</p>
+        <div id="wall-rows"></div>
+        <button type="button" class="button secondary" id="add-wall" disabled>+ Add wall section</button>
+      </section>
+
+      <fieldset class="form-section">
+        <legend>Brick allowance and packaging</legend>
+        <div class="fields">
+          <label for="brick-waste">
+            Extra bricks (%)
+            <input id="brick-waste" type="number" inputmode="decimal" min="0" max="100" step="any" value="5" required />
+          </label>
+          <label for="pack-size">
+            Bricks per pack
+            <input id="pack-size" type="number" inputmode="numeric" min="1" max="1000000" step="1" placeholder="Optional" aria-describedby="pack-help" />
+          </label>
+        </div>
+        <p class="hint" id="pack-help">Start with the allowance that suits your cuts and breakage. Enter a pack size if you’ll buy full packs. Leave it blank for an order by the brick.</p>
+      </fieldset>
+
+      <fieldset class="form-section">
+        <legend>Mortar bags</legend>
+        <div class="fields">
+          <label for="mortar-yield">
+            Bricks laid per bag
+            <input id="mortar-yield" type="number" inputmode="decimal" min="0.001" max="1000000" step="any" placeholder="Optional" aria-describedby="mortar-help" />
+          </label>
+          <label for="mortar-waste">
+            Extra mortar (%)
+            <input id="mortar-waste" type="number" inputmode="decimal" min="0" max="100" step="any" value="15" required />
+          </label>
+        </div>
+        <p class="hint" id="mortar-help">Use the published yield for the bag size, brick, and joints you’re using. The worksheet bases mortar on bricks laid and adds its own allowance.</p>
+      </fieldset>
+
+      <fieldset class="form-section">
+        <legend>Material prices (optional)</legend>
+        <div class="fields">
+          <label for="brick-price">
+            Brick price (USD)
+            <input id="brick-price" type="number" inputmode="decimal" min="0" max="1000000" step="0.01" />
+          </label>
+          <label for="price-basis">
+            Brick price applies to
+            <select id="price-basis">
+              <option value="1">One brick</option>
+              <option value="1000">1,000 bricks</option>
+            </select>
+          </label>
+          <label for="mortar-price">
+            Price per mortar bag (USD)
+            <input id="mortar-price" type="number" inputmode="decimal" min="0" max="1000000" step="0.01" />
+          </label>
+        </div>
+      </fieldset>
+
+      <p class="error" id="form-error" role="alert" hidden></p>
+      <div class="actions">
+        <button type="submit" class="button primary" id="calculate" disabled>Calculate bricks and mortar</button>
+        <button type="reset" class="button plain" id="reset" disabled>Reset</button>
+      </div>
+      <noscript><p>Enable JavaScript to use the worksheet, or use the wall-area formulas below.</p></noscript>
+    </form>
+
+    <aside class="card jm-card result-card" id="results" aria-labelledby="results-title" tabindex="-1">
+      <h2 id="results-title">Your brick order estimate</h2>
+      <p id="result-placeholder" class="muted">Calculate your estimate to see the net wall area, brick quantity, and optional mortar and material costs.</p>
+
+      <div id="result-details" hidden>
+        <div class="quantity">
+          <span>Buy</span>
+          <strong id="purchase-quantity"></strong>
+          <span id="purchase-note"></span>
+        </div>
+
+        <dl class="totals">
+          <div><dt>Measured wall area</dt><dd id="gross-area"></dd></div>
+          <div><dt>Openings deducted</dt><dd id="opening-area"></dd></div>
+          <div><dt>Net brick face area</dt><dd id="net-area"></dd></div>
+          <div><dt>Brick coverage rate</dt><dd id="result-rate"></dd></div>
+          <div><dt>Estimated bricks laid</dt><dd id="laid-bricks"></dd></div>
+          <div id="pack-breakdown" hidden><dt>Bricks needed before pack rounding</dt><dd id="needed-bricks"></dd></div>
+          <div><dt>Brick allowance</dt><dd id="brick-allowance"></dd></div>
+          <div id="mortar-bag-row" hidden><dt>Mortar to buy</dt><dd id="mortar-bags"></dd></div>
+        </dl>
+
+        <p class="hint" id="coverage-note"></p>
+        <p class="hint" id="mortar-note"></p>
+        <h3>Wall breakdown</h3>
+        <ol id="wall-breakdown"></ol>
+
+        <section id="cost-section" class="cost-section" aria-labelledby="cost-title" hidden>
+          <h3 id="cost-title">Material cost</h3>
+          <dl class="totals">
+            <div id="brick-cost-row" hidden><dt>Bricks</dt><dd id="brick-cost"></dd></div>
+            <div id="mortar-cost-row" hidden><dt>Mortar</dt><dd id="mortar-cost"></dd></div>
+            <div id="total-cost-row" hidden><dt>Bricks and mortar</dt><dd id="total-cost"></dd></div>
+          </dl>
+          <p class="hint">Brick pricing uses the quantity purchased, including full-pack rounding. Add delivery, tax, and labor separately if they apply.</p>
+        </section>
+
+        <button type="button" class="button secondary" id="print-result">Print estimate</button>
+      </div>
+    </aside>
+  </div>
+
+  <div class="wrap guide">
+    <section class="card content" id="method" aria-labelledby="method-title">
+      <h2 id="method-title">How to calculate how many bricks you need</h2>
+
+      <h3>Measure the brick face area and subtract openings</h3>
+      <p>Multiply the wall’s length by its height. For a triangular gable, multiply the width of the base by the vertical height and divide by two. Subtract each window and door using the size of the masonry opening. If you measure a rectangle and the gable above it separately, use the top of the rectangle as the base of the triangle.</p>
+
+      <h3>Find bricks per square foot for your coursing</h3>
+      <p>With an 8-inch horizontal module and three courses in 8 inches vertically, the Brick Industry Association’s modular example gives 675 bricks per 100 sq ft, or <strong>6.75 per sq ft</strong>. Using a 7 5/8 × 2 1/4-inch brick face and exact 3/8-inch joints in both directions gives <strong>about 6.86 per sq ft</strong>. The second calculation uses a 2 5/8-inch course module, compared with 2 2/3 inches in the three-course preset.</p>
+      <p>Use the rate that matches your layout. Your supplier may publish a rate for a specific brick and bond pattern. Use that figure when it matches the work, or calculate the rate from actual brick dimensions and planned joints.</p>
+      <div class="formula">
+        <p><strong>Bricks per sq ft:</strong> 144 ÷ [(brick face length + head joint) × (brick face height + bed joint)]</p>
+        <p><strong>Estimated bricks laid:</strong> net wall area × bricks per sq ft</p>
+        <p><strong>Whole bricks needed:</strong> round up [estimated bricks laid × (1 + extra brick % ÷ 100)]</p>
+        <p><strong>Full packs:</strong> round up [whole bricks needed ÷ bricks per pack]</p>
+      </div>
+      <p>Use one coverage rate per estimate. Take off special corner units, returns, soldier courses, or sections with a different brick or bond separately. The worksheet estimates quantities for the measured face area of one layer of brickwork.</p>
+    </section>
+
+    <section class="card content" aria-labelledby="coverage-title">
+      <h2 id="coverage-title">How many modular bricks per square foot?</h2>
+      <p>Use this table for the <strong>6.75 bricks per sq ft</strong> coursing preset. Areas are measured after subtracting openings, and the order column includes a 5% allowance with rounding to whole bricks.</p>
+      <div class="table-scroll" tabindex="0" role="region" aria-label="Modular brick quantities by wall area">
+        <table>
+          <caption>Brick counts for common net wall areas</caption>
+          <thead>
+            <tr><th scope="col">Net wall area</th><th scope="col">Before allowance</th><th scope="col">With 5% extra</th></tr>
+          </thead>
+          <tbody>
+            <tr><th scope="row">100 sq ft</th><td>675 bricks</td><td>709 bricks</td></tr>
+            <tr><th scope="row">200 sq ft</th><td>1,350 bricks</td><td>1,418 bricks</td></tr>
+            <tr><th scope="row">500 sq ft</th><td>3,375 bricks</td><td>3,544 bricks</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>Wall thickness, bond pattern, and appearance matter when you choose the product. Use the count for the exact queen, king, modular, or other brick your supplier lists for your installation.</p>
+    </section>
+
+    <section class="card content" id="worked-example" aria-labelledby="example-title">
+      <h2 id="example-title">Worked example for bricks, packs, and mortar</h2>
+
+      <p>A 20 × 8 ft wall has a 3 × 7 ft door and a 4 × 3 ft window, for 33 sq ft of openings and 127 sq ft of brick face. A second wall is 12 × 8 ft with a 16 sq ft opening, leaving 80 sq ft. The total net brick face area is <strong>207 sq ft</strong>.</p>
+
+      <ol class="example-steps">
+        <li>At 6.75 bricks per sq ft, the estimated laid quantity is 207 × 6.75 = <strong>1,397.25 brick equivalents</strong>.</li>
+        <li>With 5% extra, the result rounds up to <strong>1,468 bricks</strong>. If the supplier sells only packs of 500, buy <strong>3 packs, or 1,500 bricks</strong>.</li>
+        <li>At an example yield of 35 bricks per bag, with 15% mortar allowance, 1,397.25 ÷ 35 × 1.15 ≈ 45.91. Buy <strong>46 bags</strong>.</li>
+        <li>At $900 per 1,000 bricks and $9.50 per mortar bag, the purchased bricks cost $1,350 and the mortar costs $437, for <strong>$1,787 in materials</strong>.</li>
+      </ol>
+
+      <p>To calculate mortar bags, divide the estimated laid bricks by the product’s yield, add the mortar allowance, and round up once. Manufacturer yields depend on brick size, joint dimensions, and the units being laid. Use the figure applicable to your job.</p>
+
+      <div class="next-tools">
+        <h3>Estimate other project materials</h3>
+        <p>Use the <a href={calculatorHref('concrete')}>{calculators.concrete.label}</a> to estimate concrete volume from dimensions already specified for your project.</p>
+        <p>Counting units for a walkway or patio? Use the <a href={calculatorHref('paver')}>{calculators.paver.label}</a> for paving coverage and purchase quantities.</p>
+      </div>
+    </section>
+
+    <section class="card content" id="faq" aria-labelledby="faq-title">
+      <h2 id="faq-title">Brick calculator questions</h2>
+
+      <details>
+        <summary>How many bricks do I need for a 10 by 10 wall?</summary>
+        <p>A 10 × 10 ft wall has 100 sq ft before openings. At 6.75 modular bricks per sq ft, the base estimate is 675 bricks, or 709 with a 5% allowance. Deduct the area of any openings first.</p>
+      </details>
+
+      <details>
+        <summary>How many square feet will 1,000 bricks cover?</summary>
+        <p>Divide 1,000 by your coverage rate. At 6.75 bricks per sq ft, 1,000 bricks cover about 148.15 sq ft before cuts and breakage.</p>
+      </details>
+
+      <details>
+        <summary>Do I include mortar joints in brick dimensions?</summary>
+        <p>Enter the actual brick face dimensions in the face-size fields and enter joints separately. If you already have a supplier’s bricks-per-square-foot rate, choose that method and enter it directly.</p>
+      </details>
+
+      <details>
+        <summary>How many bricks will one bag of mortar lay?</summary>
+        <p>Use the figure on the specific product sheet. For example, QUIKRETE’s 80 lb Mortar Mix lists up to 37 standard bricks, and Sakrete’s 80 lb Type S Mortar Mix lists 35 standard bricks. Check the conditions and bag size for the product you’re buying.</p>
+      </details>
+
+      <details>
+        <summary>Can I calculate thin brick for a veneer wall?</summary>
+        <p>Yes. Use the manufacturer’s bricks-per-square-foot rate for the flat pieces. Measure outside corners and returns separately when they use special pieces or packaging.</p>
+      </details>
+    </section>
+
+    <section class="card content" aria-labelledby="sources-title">
+      <h2 id="sources-title">Brick and mortar estimating references</h2>
+      <ul>
+        <li><a href={bia}>Brick Industry Association Technical Note 10 on brick dimensions and estimating</a></li>
+        <li><a href={glenGery}>Glen-Gery brick sizes and coverage guidance</a></li>
+        <li><a href={quikrete}>QUIKRETE Mortar Mix bag yield</a></li>
+        <li><a href={sakrete}>Sakrete Type S Mortar Mix bag yield</a></li>
+      </ul>
+    </section>
+  </div>
+
+  <template id="wall-template">
+    <fieldset class="wall" data-wall>
+      <legend data-wall-title>Wall section</legend>
+      <label>
+        Measurement method
+        <select data-shape>
+          <option value="rectangle">Rectangular wall</option>
+          <option value="gable">Triangular gable</option>
+          <option value="known">Known square footage</option>
+        </select>
+      </label>
+      <div class="fields measurements">
+        <label>
+          <span data-first-label>Wall length (ft)</span>
+          <input data-first type="number" inputmode="decimal" min="0.001" max="10000" step="any" required />
+        </label>
+        <label data-second-wrap>
+          <span data-second-label>Wall height (ft)</span>
+          <input data-second type="number" inputmode="decimal" min="0.001" max="10000" step="any" required />
+        </label>
+        <label>
+          Openings to deduct (sq ft)
+          <input data-openings type="number" inputmode="decimal" min="0" max="100000000" step="any" placeholder="Optional" aria-describedby="wall-help" />
+        </label>
+      </div>
+      <button type="button" class="button plain remove" data-remove>Remove wall section</button>
+    </fieldset>
+  </template>
+</Layout>
+
+<script>
+      const form = document.querySelector<HTMLFormElement>("#brick-form")!;
+      const method = document.querySelector<HTMLSelectElement>("#coverage-method")!;
+      const methodHelp = document.getElementById("coverage-help")!;
+      const dimensionFields = document.querySelector<HTMLFieldSetElement>("#brick-dimensions")!;
+      const supplierFields = document.querySelector<HTMLFieldSetElement>("#supplier-fields")!;
+      const wallRows = document.getElementById("wall-rows")!;
+      const wallTemplate = document.querySelector<HTMLTemplateElement>("#wall-template")!;
+      const addButton = document.querySelector<HTMLButtonElement>("#add-wall")!;
+      const loadExample = document.querySelector<HTMLButtonElement>("#load-example")!;
+      const calculateButton = document.querySelector<HTMLButtonElement>("#calculate")!;
+      const resetButton = document.querySelector<HTMLButtonElement>("#reset")!;
+      const exampleNote = document.getElementById("example-note")!;
+      const error = document.getElementById("form-error")!;
+
+      const results = document.getElementById("results")!;
+      const placeholder = document.getElementById("result-placeholder")!;
+      const resultDetails = document.getElementById("result-details")!;
+      const wallBreakdown = document.getElementById("wall-breakdown")!;
+
+      const decimal = new Intl.NumberFormat("en-US", { maximumFractionDigits: 2 });
+      const precise = new Intl.NumberFormat("en-US", { maximumFractionDigits: 4 });
+      const whole = new Intl.NumberFormat("en-US", { maximumFractionDigits: 0 });
+      const currency = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" });
+      const modularRate = 6.75;
+
+      const methodDescriptions: Record<string, string> = {
+        modular: "The modular preset uses 6.75 bricks per sq ft for an 8-inch horizontal module and three courses per 8 inches vertically.",
+        dimensions: "The worksheet adds one head joint to the brick face length and one bed joint to the brick face height.",
+        supplier: "Use the published rate for your specific brick size, joints, and bond pattern.",
+      };
+
+      const shapeLabels: Record<string, [string, string]> = {
+        rectangle: ["Wall length (ft)", "Wall height (ft)"],
+        gable: ["Gable base (ft)", "Vertical gable height (ft)"],
+        known: ["Area before openings (sq ft)", ""],
+      };
+
+      function readNumber(id: string) {
+        const field = document.getElementById(id) as HTMLInputElement;
+        return field.value === "" ? undefined : field.valueAsNumber;
+      }
+
+      function setText(id: string, text: string) {
+        document.getElementById(id)!.textContent = text;
+      }
+
+      function setHidden(id: string, hidden: boolean) {
+        document.getElementById(id)!.hidden = hidden;
+      }
+
+      function formatArea(area: number) {
+        return area > 0 && area < 0.01 ? "< 0.01 sq ft" : `${decimal.format(area)} sq ft`;
+      }
+
+      function formatQuantity(value: number, unit: string) {
+        return `${whole.format(value)} ${unit}${value === 1 ? "" : "s"}`;
+      }
+
+      function roundUp(value: number) {
+        const nearest = Math.round(value);
+        const tolerance = value * Number.EPSILON * 4;
+        // Ignore floating-point noise at an exact whole-unit boundary.
+        return nearest > 0 && Math.abs(value - nearest) <= tolerance
+          ? nearest
+          : Math.ceil(value);
+      }
+
+      function parseInches(text: string) {
+        const value = text.trim();
+        const fraction = /^(?:(\d+)[ -]+)?(\d+)\s*\/\s*(\d+)$/.exec(value);
+        if (fraction) {
+          return Number(fraction[1] ?? 0) + Number(fraction[2]) / Number(fraction[3]);
+        }
+        return /^(?:\d+(?:\.\d*)?|\.\d+)$/.test(value) ? Number(value) : NaN;
+      }
+
+      function clearResult(message = "Calculate your estimate to see the net wall area, brick quantity, and optional mortar and material costs.") {
+        resultDetails.hidden = true;
+        placeholder.hidden = false;
+        placeholder.textContent = message;
+        error.hidden = true;
+        error.textContent = "";
+        form.querySelector("[aria-invalid]")?.removeAttribute("aria-invalid");
+      }
+
+      function showError(message: string, field: HTMLInputElement) {
+        error.textContent = message;
+        error.hidden = false;
+        field.setAttribute("aria-invalid", "true");
+        field.focus();
+      }
+
+      function syncMethod() {
+        const useDimensions = method.value === "dimensions";
+        const useSupplier = method.value === "supplier";
+        dimensionFields.hidden = !useDimensions;
+        dimensionFields.disabled = !useDimensions;
+        supplierFields.hidden = !useSupplier;
+        supplierFields.disabled = !useSupplier;
+        methodHelp.textContent = methodDescriptions[method.value];
+      }
+
+      function coverageRate() {
+        if (method.value === "modular") return modularRate;
+        if (method.value === "supplier") return readNumber("supplier-rate")!;
+
+        const inputs = Array.from(dimensionFields.querySelectorAll<HTMLInputElement>("[data-dimension]"));
+        const values: number[] = [];
+
+        for (const input of inputs) {
+          const value = parseInches(input.value);
+          const isJoint = input.dataset.dimension === "head" || input.dataset.dimension === "bed";
+          if (!Number.isFinite(value) || value < 0 || (!isJoint && value < 0.001) || value > 1000) {
+            const label = input.closest("label")!.textContent!.trim();
+            const range = isJoint ? "0 to 1,000 inches" : "0.001 to 1,000 inches";
+            showError(`${label} must be ${range}. Enter a decimal or a fraction such as 3/8.`, input);
+            return undefined;
+          }
+          values.push(value);
+        }
+
+        const [length, height, head, bed] = values;
+        return 144 / ((length + head) * (height + bed));
+      }
+
+      function walls() {
+        return Array.from(wallRows.querySelectorAll<HTMLFieldSetElement>("[data-wall]"));
+      }
+
+      function numberWalls() {
+        const rows = walls();
+        rows.forEach((row, index) => {
+          const label = `Wall section ${index + 1}`;
+          row.querySelector("[data-wall-title]")!.textContent = label;
+          const remove = row.querySelector<HTMLButtonElement>("[data-remove]")!;
+          remove.hidden = rows.length === 1;
+          remove.setAttribute("aria-label", `Remove ${label.toLowerCase()}`);
+        });
+      }
+
+      function addWall() {
+        const row = wallTemplate.content.firstElementChild!.cloneNode(true) as HTMLFieldSetElement;
+        const shape = row.querySelector<HTMLSelectElement>("[data-shape]")!;
+        const first = row.querySelector<HTMLInputElement>("[data-first]")!;
+        const second = row.querySelector<HTMLInputElement>("[data-second]")!;
+        const secondWrap = row.querySelector<HTMLLabelElement>("[data-second-wrap]")!;
+
+        function syncShape() {
+          const known = shape.value === "known";
+          const [firstLabel, secondLabel] = shapeLabels[shape.value];
+          row.querySelector("[data-first-label]")!.textContent = firstLabel;
+          row.querySelector("[data-second-label]")!.textContent = secondLabel;
+          first.max = known ? "100000000" : "10000";
+          second.disabled = known;
+          secondWrap.hidden = known;
+        }
+
+        shape.addEventListener("change", () => {
+          first.value = "";
+          second.value = "";
+          syncShape();
+        });
+
+        row.querySelector<HTMLButtonElement>("[data-remove]")!.addEventListener("click", () => {
+          row.remove();
+          numberWalls();
+          exampleNote.hidden = true;
+          clearResult();
+          addButton.focus();
+        });
+
+        wallRows.append(row);
+        syncShape();
+        numberWalls();
+        return row;
+      }
+
+      function wallArea(row: HTMLFieldSetElement) {
+        const shape = row.querySelector<HTMLSelectElement>("[data-shape]")!.value;
+        const first = row.querySelector<HTMLInputElement>("[data-first]")!.valueAsNumber;
+        if (shape === "known") return first;
+
+        const second = row.querySelector<HTMLInputElement>("[data-second]")!.valueAsNumber;
+        return shape === "gable" ? first * second / 2 : first * second;
+      }
+
+      function priceInCents(quantity: number, price: number | undefined, basis = 1) {
+        if (price === undefined) return undefined;
+        const extended = quantity * Math.round(price * 100);
+        return Number.isSafeInteger(extended) ? Math.round(extended / basis) : Infinity;
+      }
+
+      function formatPrice(cents: number) {
+        return Number.isSafeInteger(cents) ? currency.format(cents / 100) : "Exceeds estimate range";
+      }
+
+      function showCosts(purchasedBricks: number, mortarBags: number | undefined) {
+        const priceBasis = Number(form.querySelector<HTMLSelectElement>("#price-basis")!.value);
+        const bricks = priceInCents(purchasedBricks, readNumber("brick-price"), priceBasis);
+        const mortar = mortarBags === undefined
+          ? undefined
+          : priceInCents(mortarBags, readNumber("mortar-price"));
+
+        setHidden("cost-section", bricks === undefined && mortar === undefined);
+        setHidden("brick-cost-row", bricks === undefined);
+        setHidden("mortar-cost-row", mortar === undefined);
+        setHidden("total-cost-row", bricks === undefined || mortar === undefined);
+        if (bricks !== undefined) setText("brick-cost", formatPrice(bricks));
+        if (mortar !== undefined) setText("mortar-cost", formatPrice(mortar));
+        if (bricks !== undefined && mortar !== undefined) {
+          setText("total-cost", formatPrice(bricks + mortar));
+        }
+      }
+
+      form.addEventListener("submit", (event) => {
+        event.preventDefault();
+        clearResult();
+
+        const rate = coverageRate();
+        if (rate === undefined) return;
+
+        let gross = 0;
+        let deductions = 0;
+        let net = 0;
+        const items: HTMLLIElement[] = [];
+        const rows = walls();
+
+        for (const [index, row] of rows.entries()) {
+          const sectionArea = wallArea(row);
+          const openings = row.querySelector<HTMLInputElement>("[data-openings]")!;
+          const deduction = openings.value === "" ? 0 : openings.valueAsNumber;
+          const tolerance = sectionArea * Number.EPSILON * 4;
+
+          if (deduction - sectionArea > tolerance) {
+            showError(`Wall section ${index + 1} has more opening area than measured wall area.`, openings);
+            return;
+          }
+
+          const sectionNet = Math.max(0, sectionArea - deduction);
+          gross += sectionArea;
+          deductions += deduction;
+          net += sectionNet;
+
+          const item = document.createElement("li");
+          item.textContent = `Wall ${index + 1} · ${formatArea(sectionNet)} net · ${precise.format(sectionNet * rate)} estimated bricks laid`;
+          items.push(item);
+        }
+
+        if (net <= 0) {
+          showError("Enter a wall area greater than zero after openings are deducted.", rows[0].querySelector<HTMLInputElement>("[data-openings]")!);
+          return;
+        }
+
+        const installed = net * rate;
+        const brickWaste = readNumber("brick-waste")!;
+        const needed = roundUp(installed * (1 + brickWaste / 100));
+        const packSize = readNumber("pack-size");
+        const packs = packSize === undefined ? undefined : roundUp(needed / packSize);
+        const purchased = packSize === undefined || packs === undefined ? needed : packs * packSize;
+
+        if (!Number.isSafeInteger(needed) || !Number.isSafeInteger(purchased)) {
+          showError("The brick quantity exceeds the estimate range. Split the work into smaller estimates.", rows[0].querySelector<HTMLInputElement>("[data-first]")!);
+          return;
+        }
+
+        const mortarYield = readNumber("mortar-yield");
+        const mortarWaste = readNumber("mortar-waste")!;
+        const mortarBags = mortarYield === undefined
+          ? undefined
+          : roundUp(installed / mortarYield * (1 + mortarWaste / 100));
+
+        if (mortarBags !== undefined && !Number.isSafeInteger(mortarBags)) {
+          showError("The mortar estimate exceeds the estimate range. Check the bag yield or split the work into smaller estimates.", document.querySelector<HTMLInputElement>("#mortar-yield")!);
+          return;
+        }
+
+        setText("purchase-quantity", formatQuantity(purchased, "brick"));
+        setText("purchase-note", packs === undefined
+          ? "Whole units with allowance"
+          : `${formatQuantity(packs, "pack")} of ${whole.format(packSize!)} bricks`);
+        setText("gross-area", formatArea(gross));
+        setText("opening-area", formatArea(deductions));
+        setText("net-area", formatArea(net));
+        setText("result-rate", `${precise.format(rate)} bricks per sq ft`);
+        setText("laid-bricks", `${precise.format(installed)} before allowance`);
+        setText("brick-allowance", `${decimal.format(brickWaste)}%`);
+        setText("needed-bricks", whole.format(needed));
+        setHidden("pack-breakdown", packs === undefined);
+
+        setHidden("mortar-bag-row", mortarBags === undefined);
+        if (mortarBags !== undefined) setText("mortar-bags", formatQuantity(mortarBags, "bag"));
+        setText("coverage-note", methodDescriptions[method.value]);
+        setText("mortar-note", mortarYield === undefined
+          ? "Enter your product’s bricks-per-bag yield to estimate mortar."
+          : `Mortar uses ${precise.format(mortarYield)} bricks laid per bag and a ${decimal.format(mortarWaste)}% allowance.`);
+
+        showCosts(purchased, mortarBags);
+        wallBreakdown.replaceChildren(...items);
+        placeholder.hidden = true;
+        resultDetails.hidden = false;
+        results.focus();
+      });
+
+      method.addEventListener("change", syncMethod);
+
+      form.addEventListener("input", () => {
+        exampleNote.hidden = true;
+        clearResult("Calculate again to apply your changes.");
+      });
+
+      addButton.addEventListener("click", () => {
+        exampleNote.hidden = true;
+        clearResult();
+        addWall().querySelector<HTMLInputElement>("[data-first]")!.focus();
+      });
+
+      loadExample.addEventListener("click", () => {
+        method.value = "modular";
+        syncMethod();
+        wallRows.replaceChildren();
+
+        const exampleWalls = [
+          { length: "20", height: "8", openings: "33" },
+          { length: "12", height: "8", openings: "16" },
+        ];
+
+        for (const example of exampleWalls) {
+          const row = addWall();
+          row.querySelector<HTMLInputElement>("[data-first]")!.value = example.length;
+          row.querySelector<HTMLInputElement>("[data-second]")!.value = example.height;
+          row.querySelector<HTMLInputElement>("[data-openings]")!.value = example.openings;
+        }
+
+        const inputs = {
+          "brick-waste": "5",
+          "pack-size": "500",
+          "mortar-yield": "35",
+          "mortar-waste": "15",
+          "brick-price": "900.00",
+          "mortar-price": "9.50",
+        };
+
+        for (const [id, value] of Object.entries(inputs)) {
+          (document.getElementById(id) as HTMLInputElement).value = value;
+        }
+
+        form.querySelector<HTMLSelectElement>("#price-basis")!.value = "1000";
+        exampleNote.hidden = false;
+        form.requestSubmit();
+      });
+
+      form.addEventListener("reset", () => {
+        window.setTimeout(() => {
+          wallRows.replaceChildren();
+          addWall();
+          syncMethod();
+          exampleNote.hidden = true;
+          clearResult();
+        }, 0);
+      });
+
+      document.getElementById("print-result")!.addEventListener("click", () => window.print());
+
+      addWall();
+      syncMethod();
+      for (const button of [addButton, loadExample, calculateButton, resetButton]) {
+        button.disabled = false;
+      }
+    </script>
+
+    <style>
+      :global(*) { box-sizing: border-box; }
+      :global(html) { background: #f6f5ef; color-scheme: light; scroll-padding-top: 1rem; }
+      :global(body) {
+        margin: 0;
+        color: #202c24;
+        font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+        line-height: 1.6;
+      }
+      :global([hidden]) { display: none !important; }
+      :global(:focus-visible) { outline: 3px solid #9d5515; outline-offset: 3px; }
+      a { color: #28533a; text-underline-offset: 0.19em; }
+      .wrap { width: min(100% - 2rem, 72rem); margin-inline: auto; }
+
+      .worksheet {
+        display: grid;
+        grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr);
+        align-items: start;
+        gap: 1.25rem;
+        margin-block: 1.4rem;
+      }
+      .card {
+        min-width: 0;
+        padding: clamp(1rem, 3vw, 1.65rem);
+        border: 1px solid #dce1d8;
+        border-radius: 1rem;
+        background: #fff;
+        box-shadow: 0 0.35rem 1.1rem #1c2b2309;
+      }
+      .panel-heading {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 0.6rem;
+        margin-bottom: 0.9rem;
+      }
+      .panel-heading h2 { margin: 0; }
+      h2, h3, legend { line-height: 1.25; font-weight: 800; }
+      h2 { margin: 0 0 0.7rem; font-size: clamp(1.32rem, 3vw, 1.65rem); }
+      h3 { margin: 0 0 0.4rem; font-size: 1.12rem; }
+      p { margin: 0 0 0.85rem; }
+      .muted, .hint { color: #48564c; }
+      .hint { font-size: 0.91rem; }
+      label + .hint, .fields + .hint { margin-top: 0.45rem; }
+      fieldset { min-width: 0; padding: 0; margin: 0; border: 0; }
+      .form-section { margin-top: 1.25rem; padding-top: 0.45rem; }
+      .form-section > legend { font-size: 1.12rem; }
+      #wall-rows { display: grid; gap: 0.8rem; margin-bottom: 0.65rem; }
+      .wall { padding: 0.7rem 0.85rem; border: 1px solid #dce1d8; border-radius: 0.7rem; background: #f6f7f3; }
+      .wall > legend { padding-inline: 0.35rem; }
+      .fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.7rem; }
+      .measurements { margin-top: 0.65rem; }
+      label { display: block; font-size: 0.92rem; font-weight: 700; }
+      input, select {
+        display: block;
+        width: 100%;
+        min-width: 0;
+        min-height: 2.75rem;
+        margin-top: 0.3rem;
+        padding: 0.5rem 0.6rem;
+        border: 1px solid #8a988d;
+        border-radius: 0.55rem;
+        color: inherit;
+        background: #fff;
+        font: inherit;
+        font-size: 1rem;
+        font-weight: 500;
+      }
+
+      .actions { display: flex; flex-wrap: wrap; gap: 0.55rem; margin-top: 0.9rem; }
+      .button {
+        min-height: 2.75rem;
+        padding: 0.5rem 0.85rem;
+        border: 1px solid transparent;
+        border-radius: 0.55rem;
+        font: inherit;
+        font-weight: 750;
+        cursor: pointer;
+      }
+      .button:disabled { opacity: 0.55; cursor: default; }
+      .primary { color: #fff; background: #1c2b23; }
+      .primary:hover:not(:disabled) { background: #2d4938; }
+      .secondary { border-color: #aebcaf; color: #24442f; background: #f6f7f3; }
+      .plain { color: #274b34; background: transparent; }
+      .secondary:hover:not(:disabled), .plain:hover:not(:disabled) { background: #e8eee7; }
+      .remove { margin-top: 0.3rem; padding-inline: 0.4rem; font-size: 0.88rem; }
+      .example-note { padding: 0.65rem 0.8rem; border-radius: 0.6rem; background: #eef2e9; font-size: 0.92rem; }
+      .error { padding: 0.65rem 0.8rem; border-left: 3px solid #a22d23; background: #fceeea; color: #7c261d; }
+
+      .result-card { border-top: 0.24rem solid #f0b366; }
+      .quantity { padding: 0.8rem 1rem; border-radius: 0.65rem; background: #f0b366; overflow-wrap: anywhere; }
+      .quantity strong {
+        display: block;
+        padding-block: 0.15rem;
+        font-size: clamp(1.75rem, 5vw, 2.7rem);
+        line-height: 1.12;
+        letter-spacing: -0.045em;
+      }
+      .quantity span { font-weight: 700; }
+      .totals { margin: 0.6rem 0 1rem; }
+      .totals > div {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) minmax(0, 0.85fr);
+        gap: 0.5rem;
+        padding-block: 0.4rem;
+        border-bottom: 1px solid #e1e6df;
+      }
+      .totals dd { margin: 0; text-align: right; font-weight: 750; overflow-wrap: anywhere; }
+      #wall-breakdown { margin: 0.45rem 0 0.85rem; padding-left: 1.5rem; }
+      .cost-section { padding-top: 0.4rem; }
+
+      .guide { display: grid; gap: 1rem; margin-block: 0 2.5rem; }
+      .content h3 { margin-top: 1.1rem; }
+      .content > :last-child { margin-bottom: 0; }
+      .formula, .next-tools {
+        padding: 0.65rem 0.85rem;
+        margin: 0 0 0.85rem;
+        border-left: 3px solid #bf7633;
+        border-radius: 0 0.5rem 0.5rem 0;
+        background: #f6f5ef;
+      }
+      .formula p { margin: 0.25rem 0; }
+      .next-tools h3 { margin-top: 0; }
+      .next-tools p:last-child { margin-bottom: 0; }
+      .table-scroll { overflow-x: auto; margin-bottom: 0.85rem; }
+      table { width: 100%; min-width: 23rem; border-collapse: collapse; }
+      caption { padding-bottom: 0.35rem; text-align: left; font-size: 0.9rem; color: #48564c; }
+      th, td { padding: 0.5rem 0.65rem; text-align: left; border-bottom: 1px solid #dce1d8; }
+      thead { background: #eef2e9; }
+      .example-steps { padding-left: 1.45rem; }
+      .example-steps li + li { margin-top: 0.4rem; }
+      .content details { padding-block: 0.65rem; border-top: 1px solid #dce1d8; }
+      .content details p { margin: 0.4rem 0 0; }
+      summary { cursor: pointer; font-weight: 750; }
+
+      @media (max-width: 49rem) {
+        .worksheet { grid-template-columns: minmax(0, 1fr); }
+      }
+
+      @media (max-width: 31rem) {
+        .fields { grid-template-columns: minmax(0, 1fr); }
+      }
+
+      @media print {
+        :global(html), :global(body) { background: #fff; }
+        .site-header, .jm-breadcrumb, .site-footer, .skip, form, .guide, #print-result { display: none !important; }
+        .wrap { width: 100%; }
+        .worksheet { display: block; margin: 0; }
+        .result-card { border: 0; padding: 0; box-shadow: none; }
+        .quantity { border: 1px solid #777; background: #fff; }
+      }
+    </style>

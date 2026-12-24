@@ -1,0 +1,599 @@
+---
+import Layout from '../../../layouts/Layout.astro';
+import LoadExample from '../../../components/LoadExample.astro';
+
+const title = 'Freight Density Calculator: Pallets, Cubic Feet & PCF | Jobsite Math';
+
+const description =
+  'Calculate LTL freight density in pounds per cubic foot. Add multiple pallets or crates, mix US and metric measurements, and print a unit-by-unit shipment summary.';
+
+const exampleCsv = [
+  'name,quantity,units,length,width,height,weight',
+  'Paver pallets,2,us,48,40,45,900',
+  'Accessory crate,1,us,48,40,36,400',
+].join('\n');
+---
+
+<Layout current="freight" heading={"Freight density calculator"} intro={"Find the cubic feet, gross weight, and density of one pallet or a mixed LTL shipment."} {title} {description}>
+  <section class="wrap layout jm-worksheet" id="calculator" tabindex="-1" aria-labelledby="calc-title">
+    <form class="panel jm-card" id="freight-form" novalidate>
+      <div class="panel-heading">
+        <div>
+          <h2 id="calc-title">Measure your packed freight</h2>
+          <p class="hint">Group identical units on one row. Add a new row when dimensions or weight differ.</p>
+        </div>
+        <LoadExample id="example" example={exampleCsv} />
+      </div>
+
+      <p class="measurement-help" id="measurement-help">Use the greatest outside dimensions of each ready-to-ship unit. Include the pallet, packaging, and any overhang. Enter gross weight <strong>per unit</strong>, including the pallet and packaging.</p>
+
+      <div id="groups"></div>
+
+      <button class="secondary" id="add-group" type="button">
+        <span aria-hidden="true">+</span> Add handling unit
+      </button>
+
+      <details id="import-panel">
+        <summary>Paste a shipment from a spreadsheet</summary>
+        <p class="hint" id="import-help">
+          Paste tab-separated cells or plain comma-separated rows without quoted fields.
+          Include the header <code>name,quantity,units,length,width,height,weight</code>.
+          Use <code>us</code> for inches and pounds, or <code>metric</code> for centimeters and kilograms.
+        </p>
+        <label for="import-data">Shipment rows</label>
+        <textarea id="import-data" rows="6" spellcheck="false" aria-describedby="import-help"
+          placeholder="name,quantity,units,length,width,height,weight"></textarea>
+        <button class="secondary import-button" type="button" id="import">Replace entries from pasted rows</button>
+        <p class="error" id="import-error" role="alert" hidden></p>
+      </details>
+
+      <div class="actions">
+        <button class="primary" type="submit">Calculate freight density</button>
+        <button class="text-button" type="reset">Reset</button>
+      </div>
+      <p class="error" id="error" role="alert" hidden></p>
+      <noscript><p>Enable JavaScript to use the calculator. The formula and worked example are below.</p></noscript>
+    </form>
+
+    <aside class="panel jm-card result-panel" aria-labelledby="result-title">
+      <h2 id="result-title" tabindex="-1">Shipment density</h2>
+      <p class="hint" id="empty">Enter dimensions and gross weight to calculate pounds per cubic foot.</p>
+
+      <div id="result" hidden>
+        <div class="headline"><strong id="density"></strong><span>lb/ft³ (PCF)</span></div>
+
+        <dl class="results">
+          <div><dt>Handling units</dt><dd id="count"></dd></div>
+          <div><dt>Total gross weight</dt><dd id="weight"></dd></div>
+          <div><dt>Total shipment volume</dt><dd id="cube"></dd></div>
+          <div><dt>Metric density</dt><dd id="metric-density"></dd></div>
+        </dl>
+
+        <p class="hint">The headline uses total weight divided by total volume. Check the per-unit breakdown when your carrier needs density by handling unit or commodity.</p>
+
+        <div class="actions result-actions">
+          <a class="secondary" href="#breakdown">View unit breakdown</a>
+          <button class="secondary" id="print" type="button">Print summary</button>
+        </div>
+      </div>
+
+      <p class="hint privacy">Your shipment data stays in this browser.</p>
+    </aside>
+
+    <section class="panel breakdown" id="breakdown" aria-labelledby="breakdown-title" hidden>
+      <h2 id="breakdown-title">Pallet and shipment breakdown</h2>
+      <div class="table-scroll" role="region" tabindex="0" aria-label="Shipment volume and density by handling unit">
+        <table>
+          <caption>Each row can represent one unit or several identical units.</caption>
+          <thead>
+            <tr>
+              <th scope="col">Handling unit</th>
+              <th scope="col">Qty</th>
+              <th scope="col">Dimensions per unit</th>
+              <th scope="col">Weight per unit</th>
+              <th scope="col">Volume per unit</th>
+              <th scope="col">Density per unit</th>
+              <th scope="col">Row weight</th>
+              <th scope="col">Row volume</th>
+            </tr>
+          </thead>
+          <tbody id="rows"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <p class="sr-only" id="status" role="status"></p>
+  </section>
+
+  <section class="wrap guide" id="method" aria-labelledby="method-title">
+    <div>
+      <h2 id="method-title">How to calculate freight density</h2>
+      <ol>
+        <li><strong>Measure the packaged unit.</strong> Take the longest outside length, width, and height, including the pallet and anything that protrudes. Measure the whole handling unit as the carrier receives it.</li>
+        <li><strong>Convert the dimensions to cubic feet.</strong> Multiply length × width × height in inches, then divide by 1,728.</li>
+        <li><strong>Divide weight by volume.</strong> Gross pounds ÷ cubic feet gives pounds per cubic foot, abbreviated PCF.</li>
+        <li><strong>For several pallets, add the weights and volumes separately.</strong> Divide total pounds by total cubic feet. A simple average of the individual densities can be wrong when the units are different sizes.</li>
+      </ol>
+      <p>See the <a href="https://nmfta.org/standards/classification/packaging/ltl-freight-density-calculator/">NMFTA guide to measuring LTL freight</a> and <a href="https://www.odfl.com/us/en/resources/OD-Outlook/Accurate-Freight-Data-in-LTL-Shipping.html">Old Dominion’s freight measurement guidance</a>.</p>
+    </div>
+
+    <aside class="example-card">
+      <h3>Worked example: three handling units</h3>
+      <p>Two 48 × 40 × 45 in pallets weigh 900 lb each. Each pallet takes up <strong>50 ft³</strong> and has a density of <strong>18 PCF</strong>.</p>
+      <p>A third unit measures 48 × 40 × 36 in and weighs 400 lb. It takes up <strong>40 ft³</strong> at <strong>10 PCF</strong>.</p>
+      <p>The shipment totals <strong>2,200 lb and 140 ft³</strong>. Its combined density is <strong>15.714 PCF</strong>.</p>
+    </aside>
+  </section>
+
+  <section class="wrap faq" id="faq" aria-labelledby="faq-title">
+    <h2 id="faq-title">Freight density calculator FAQs</h2>
+
+    <details>
+      <summary>Do I include the pallet when calculating freight density?</summary>
+      <p>Yes. Include the pallet or skid in the outside measurements and the gross weight. Include crates, packaging, and any overhang in the measurements too.</p>
+    </details>
+    <details>
+      <summary>How many cubic feet is a 48 × 40 in pallet loaded to 48 in?</summary>
+      <p>Multiply 48 × 40 × 48 and divide by 1,728. The shipment occupies about 53.333 ft³ if 48 inches is the full loaded height including the pallet.</p>
+    </details>
+    <details>
+      <summary>Can I calculate freight density from centimeters and kilograms?</summary>
+      <p>Yes. Choose centimeters and kilograms for that row. The calculator converts each metric entry and reports shipment density in both pounds per cubic foot and kilograms per cubic meter.</p>
+    </details>
+    <details>
+      <summary>Is freight density the same as dimensional weight?</summary>
+      <p>Freight density divides the measured weight by volume. Dimensional weight turns package volume into a billing weight using the carrier’s divisor.</p>
+    </details>
+    <details>
+      <summary>Does this calculate my NMFC freight class?</summary>
+      <p>This calculator provides the density figures you can share with a carrier. Confirm the applicable NMFC item, classification, and any tariff-specific measurement or rounding rules with your carrier or broker.</p>
+    </details>
+  </section>
+
+  <template id="group-template">
+    <fieldset class="group">
+      <legend></legend>
+      <div class="fields">
+        <label>Handling unit name <input name="label" type="text" maxlength="100" placeholder="e.g. Tile pallet" /></label>
+        <label>Identical units <input name="quantity" type="number" min="1" step="1" value="1" /></label>
+        <label>Measurement units
+          <select name="units">
+            <option value="us">Inches and pounds</option>
+            <option value="metric">Centimeters and kilograms</option>
+          </select>
+        </label>
+        <label><span data-unit="length">Length (in)</span>
+          <input name="length" type="number" min="0" step="any" aria-describedby="measurement-help" />
+        </label>
+        <label><span data-unit="width">Width (in)</span>
+          <input name="width" type="number" min="0" step="any" aria-describedby="measurement-help" />
+        </label>
+        <label><span data-unit="height">Height (in)</span>
+          <input name="height" type="number" min="0" step="any" aria-describedby="measurement-help" />
+        </label>
+        <label><span data-unit="weight">Gross weight per unit (lb)</span>
+          <input name="weight" type="number" min="0" step="any" aria-describedby="measurement-help" />
+        </label>
+      </div>
+      <button class="text-button remove" type="button">Remove handling unit</button>
+    </fieldset>
+  </template>
+</Layout>
+
+<script>
+  type Units = 'us' | 'metric';
+  type Group = {
+    label: string;
+    quantity: number;
+    units: Units;
+    length: number;
+    width: number;
+    height: number;
+    weight: number;
+  };
+
+  const INCHES_PER_FOOT = 12;
+  const CENTIMETERS_PER_INCH = 2.54;
+  const KILOGRAMS_PER_POUND = 0.45359237;
+  const METERS_PER_FOOT = 0.3048;
+  const CUBIC_METERS_PER_CUBIC_FOOT = METERS_PER_FOOT ** 3;
+  const MAX_GROUPS = 100;
+
+  const byId = (id: string) => document.getElementById(id)!;
+  const form = document.querySelector<HTMLFormElement>('#freight-form')!;
+  const template = document.querySelector<HTMLTemplateElement>('#group-template')!;
+  const example = document.querySelector<HTMLButtonElement>('#example')!;
+  const add = document.querySelector<HTMLButtonElement>('#add-group')!;
+  const textarea = document.querySelector<HTMLTextAreaElement>('#import-data')!;
+  const groups = byId('groups');
+  const result = byId('result');
+  const breakdown = byId('breakdown');
+  const empty = byId('empty');
+  const error = byId('error');
+  const initial = empty.textContent ?? '';
+
+  const number = new Intl.NumberFormat('en-US', { maximumFractionDigits: 3 });
+  const input = (row: ParentNode, name: string) => row.querySelector<HTMLInputElement>(`input[name="${name}"]`)!;
+  const unit = (row: ParentNode) => row.querySelector<HTMLSelectElement>('select[name="units"]')!;
+
+  function format(value: number) {
+    return value > 0 && value < 0.0005 ? '<0.001' : number.format(value);
+  }
+
+  function text(id: string, message: string) {
+    byId(id).textContent = message;
+  }
+
+  function invalidate() {
+    if (!result.hidden) empty.textContent = 'Shipment changed. Calculate again to update the summary.';
+    result.hidden = breakdown.hidden = error.hidden = true;
+    empty.hidden = false;
+    text('status', '');
+  }
+
+  function syncUnits(row: HTMLFieldSetElement) {
+    const metric = unit(row).value === 'metric';
+    for (const dimension of ['length', 'width', 'height']) {
+      row.querySelector(`[data-unit="${dimension}"]`)!.textContent =
+        `${dimension[0].toUpperCase()}${dimension.slice(1)} (${metric ? 'cm' : 'in'})`;
+    }
+    row.querySelector('[data-unit="weight"]')!.textContent =
+      `Gross weight per unit (${metric ? 'kg' : 'lb'})`;
+  }
+
+  function labelGroups() {
+    const rows = [...groups.querySelectorAll<HTMLFieldSetElement>('.group')];
+    rows.forEach((row, index) => {
+      row.querySelector('legend')!.textContent = `Handling unit ${index + 1}`;
+      const remove = row.querySelector<HTMLButtonElement>('.remove')!;
+      remove.hidden = rows.length === 1;
+      remove.setAttribute('aria-label', `Remove handling unit ${index + 1}`);
+    });
+    add.disabled = rows.length >= MAX_GROUPS;
+  }
+
+  function addGroup(entry?: Group, focus = false) {
+    const row = template.content.firstElementChild!.cloneNode(true) as HTMLFieldSetElement;
+
+    if (entry) {
+      input(row, 'label').value = entry.label;
+      unit(row).value = entry.units;
+
+      for (const name of ['quantity', 'length', 'width', 'height', 'weight'] as const) {
+        input(row, name).value = String(entry[name]);
+      }
+    }
+
+    unit(row).addEventListener('change', () => syncUnits(row));
+
+    row.querySelector('.remove')!.addEventListener('click', () => {
+      row.remove();
+      labelGroups();
+      invalidate();
+      add.focus();
+    });
+
+    groups.append(row);
+    syncUnits(row);
+    labelGroups();
+    if (focus) input(row, 'label').focus();
+  }
+
+  function measure(row: HTMLFieldSetElement, index: number): Group {
+    const label = input(row, 'label').value.trim() || `Handling unit ${index + 1}`;
+
+    function positive(name: string, whole = false) {
+      const field = input(row, name);
+      const value = field.valueAsNumber;
+      if (!Number.isFinite(value) || value <= 0 || (whole && !Number.isSafeInteger(value))) {
+        field.focus();
+        throw new Error(`${label}: enter ${whole ? 'a positive whole number' : 'a positive number'} for ${name}.`);
+      }
+      return value;
+    }
+
+    return {
+      label,
+      quantity: positive('quantity', true),
+      units: unit(row).value as Units,
+      length: positive('length'),
+      width: positive('width'),
+      height: positive('height'),
+      weight: positive('weight'),
+    };
+  }
+
+  function parseRows(raw: string): Group[] {
+    const lines = raw.replace(/^\uFEFF/, '').split(/\r\n|\r|\n/);
+    const first = lines.findIndex((line) => line.trim());
+    if (first === -1) throw new Error('Paste the header and at least one shipment row.');
+
+    const separator = lines[first].includes('\t') ? '\t' : ',';
+    const split = (line: string) => line.split(separator).map((value) => value.trim());
+    if (split(lines[first]).join(',').toLowerCase() !== 'name,quantity,units,length,width,height,weight') {
+      throw new Error('Use the header name,quantity,units,length,width,height,weight in that order.');
+    }
+
+    const decimal = /^(?:\d+(?:\.\d*)?|\.\d+)$/;
+    const rows: Group[] = [];
+
+    for (let index = first + 1; index < lines.length; index++) {
+      if (!lines[index].trim()) continue;
+      const fields = split(lines[index]);
+      const line = `Spreadsheet line ${index + 1}`;
+
+      if (fields.length !== 7 || fields.some((value) => !value || value.includes('"'))) {
+        throw new Error(`${line}: fill all seven columns without quoted fields.`);
+      }
+
+      const [label, quantityText, unitText, length, width, height, weight] = fields;
+      const units = unitText.toLowerCase();
+      const quantity = Number(quantityText);
+
+      if (units !== 'us' && units !== 'metric') throw new Error(`${line}: use us or metric for units.`);
+      if (label.length > 100) throw new Error(`${line}: shorten the name to 100 characters or fewer.`);
+      if (!/^\d+$/.test(quantityText) || !Number.isSafeInteger(quantity) || quantity < 1) {
+        throw new Error(`${line}: enter a positive whole-number quantity.`);
+      }
+      if ([length, width, height, weight].some((value) => !decimal.test(value) || !Number.isFinite(Number(value)) || Number(value) <= 0)) {
+        throw new Error(`${line}: enter positive decimal dimensions and weight without thousands separators.`);
+      }
+
+      rows.push({
+        label, quantity, units,
+        length: Number(length), width: Number(width), height: Number(height), weight: Number(weight),
+      });
+
+      if (rows.length > MAX_GROUPS) throw new Error(`Import up to ${MAX_GROUPS} groups per shipment.`);
+    }
+
+    if (!rows.length) throw new Error('Add at least one shipment row below the header.');
+    return rows;
+  }
+
+  function replaceGroups(entries: Group[]) {
+    groups.replaceChildren();
+    entries.forEach((entry) => addGroup(entry));
+  }
+
+  function normalize(entry: Group) {
+    const metric = entry.units === 'metric';
+    const dimensionDivisor = metric ? CENTIMETERS_PER_INCH * INCHES_PER_FOOT : INCHES_PER_FOOT;
+    const cube = (entry.length / dimensionDivisor) *
+      (entry.width / dimensionDivisor) * (entry.height / dimensionDivisor);
+    const pounds = metric ? entry.weight / KILOGRAMS_PER_POUND : entry.weight;
+    const density = pounds / cube;
+    const rowWeight = pounds * entry.quantity;
+    const rowCube = cube * entry.quantity;
+
+    if ([cube, pounds, density, rowWeight, rowCube].some((n) => !Number.isFinite(n) || n <= 0)) {
+      throw new Error(`${entry.label}: check for dimensions or weights outside the calculator’s range.`);
+    }
+
+    return { ...entry, cube, pounds, density, rowWeight, rowCube };
+  }
+
+  function renderRows(entries: ReturnType<typeof normalize>[]) {
+    const fragment = document.createDocumentFragment();
+
+    for (const entry of entries) {
+      const row = document.createElement('tr');
+      const lengthUnit = entry.units === 'metric' ? 'cm' : 'in';
+      const weightUnit = entry.units === 'metric' ? 'kg' : 'lb';
+      const values = [
+        entry.label,
+        format(entry.quantity),
+        `${format(entry.length)} × ${format(entry.width)} × ${format(entry.height)} ${lengthUnit}`,
+        `${format(entry.weight)} ${weightUnit}`,
+        `${format(entry.cube)} ft³`,
+        `${format(entry.density)} PCF`,
+        `${format(entry.rowWeight)} lb`,
+        `${format(entry.rowCube)} ft³`,
+      ];
+
+      values.forEach((value, index) => {
+        const cell = document.createElement(index === 0 ? 'th' : 'td');
+        if (index === 0) cell.setAttribute('scope', 'row');
+        cell.textContent = value;
+        row.append(cell);
+      });
+
+      fragment.append(row);
+    }
+
+    byId('rows').replaceChildren(fragment);
+  }
+
+  function calculate() {
+    invalidate();
+
+    try {
+      const entries = [...groups.querySelectorAll<HTMLFieldSetElement>('.group')].map(measure).map(normalize);
+
+      const count = entries.reduce((sum, entry) => sum + entry.quantity, 0);
+      const pounds = entries.reduce((sum, entry) => sum + entry.rowWeight, 0);
+      const cube = entries.reduce((sum, entry) => sum + entry.rowCube, 0);
+      const pcf = pounds / cube;
+      const kilograms = pounds * KILOGRAMS_PER_POUND;
+      const cubicMeters = cube * CUBIC_METERS_PER_CUBIC_FOOT;
+      const metricDensity = kilograms / cubicMeters;
+
+      if (!Number.isSafeInteger(count) || count < 1 ||
+        [pounds, cube, pcf, kilograms, cubicMeters, metricDensity].some((n) => !Number.isFinite(n) || n <= 0)) {
+        throw new Error('The total shipment is outside the supported calculation range.');
+      }
+
+      text('density', format(pcf));
+      text('count', format(count));
+      text('weight', `${format(pounds)} lb · ${format(kilograms)} kg`);
+      text('cube', `${format(cube)} ft³ · ${format(cubicMeters)} m³`);
+      text('metric-density', `${format(metricDensity)} kg/m³`);
+      text('status', `Shipment density is ${format(pcf)} pounds per cubic foot across ${format(count)} handling units.`);
+
+      renderRows(entries);
+      result.hidden = breakdown.hidden = false;
+      empty.hidden = true;
+
+      const heading = byId('result-title');
+      if (heading.getBoundingClientRect().bottom > window.innerHeight) heading.focus();
+    } catch (failure) {
+      error.textContent = failure instanceof Error ? failure.message : 'Check the shipment measurements.';
+      error.hidden = false;
+    }
+  }
+
+  add.addEventListener('click', () => {
+    if (groups.children.length >= MAX_GROUPS) return;
+    addGroup(undefined, true);
+    invalidate();
+  });
+
+  form.addEventListener('input', (event) => {
+    if (event.target === textarea) {
+      byId('import-error').hidden = true;
+    } else {
+      invalidate();
+    }
+  });
+
+  form.addEventListener('change', (event) => {
+    if (event.target !== textarea) invalidate();
+  });
+
+  form.addEventListener('submit', (event) => {
+    event.preventDefault();
+    calculate();
+  });
+
+  form.addEventListener('reset', () => {
+    queueMicrotask(() => {
+      groups.replaceChildren();
+      addGroup();
+      byId('import-error').hidden = true;
+      document.querySelector<HTMLDetailsElement>('#import-panel')!.open = false;
+      invalidate();
+      empty.textContent = initial;
+    });
+  });
+
+  byId('import').addEventListener('click', () => {
+    const importError = byId('import-error');
+    importError.hidden = true;
+
+    try {
+      const entries = parseRows(textarea.value);
+      replaceGroups(entries);
+      calculate();
+    } catch (failure) {
+      importError.textContent = failure instanceof Error ? failure.message : 'Check the pasted rows.';
+      importError.hidden = false;
+      textarea.focus();
+    }
+  });
+
+  example.addEventListener('click', () => {
+    byId('import-error').hidden = true;
+    replaceGroups(parseRows(example.dataset.example ?? ''));
+    calculate();
+  });
+
+  byId('print').addEventListener('click', () => window.print());
+  addGroup();
+</script>
+
+<style is:global>
+  :root {
+    --jm-ink: #1c2b23;
+    --jm-muted: #526056;
+    --jm-page: #f6f5ef;
+    --jm-line: #d7dbd0;
+    --jm-accent: #f0b366;
+    --jm-soft: #eef2e9;
+    --jm-radius: 14px;
+  }
+
+  *, *::before, *::after { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  body { margin: 0; background: var(--jm-page); color: var(--jm-ink); font: 16px/1.55 system-ui, sans-serif; }
+  h1, h2, h3, p, dl { margin: 0; }
+  h1, h2, h3 { line-height: 1.12; letter-spacing: -.035em; }
+  h2 { font-size: clamp(1.5rem, 2.8vw, 2rem); }
+  a { color: inherit; text-underline-offset: .2em; }
+  button, input, select, textarea { font: inherit; }
+  button, summary { cursor: pointer; }
+  button:disabled { cursor: default; opacity: .65; }
+  :focus-visible { outline: 3px solid #a24913; outline-offset: 3px; }
+
+  .wrap { width: min(calc(100% - 2rem), 1160px); margin-inline: auto; }
+  .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+
+  nav a:hover, nav a[aria-current="page"] { text-decoration: underline; }
+
+  .layout, .guide { display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr); align-items: start; gap: 1.2rem; }
+  .panel { min-width: 0; padding: clamp(1rem, 3vw, 1.75rem); border: 1px solid var(--jm-line); border-radius: var(--jm-radius); background: #fff; box-shadow: 0 4px 12px #1c2b2309; }
+  .panel-heading { display: flex; justify-content: space-between; flex-wrap: wrap; gap: .6rem 1rem; margin-bottom: 1rem; }
+  .hint { margin-top: .5rem; color: var(--jm-muted); font-size: .88rem; }
+  .measurement-help { margin-bottom: .9rem; padding: .65rem .8rem; background: var(--jm-soft); border-radius: 6px; font-size: .9rem; }
+  .group { min-width: 0; margin: 0 0 .85rem; padding: .6rem .85rem .85rem; border: 1px solid var(--jm-line); border-radius: 8px; background: var(--jm-soft); }
+  legend { margin-bottom: .5rem; padding-inline: .3rem; font-weight: 750; }
+  .fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .75rem; }
+  label { display: block; min-width: 0; font-size: .88rem; font-weight: 650; }
+  input, select, textarea { display: block; width: 100%; min-width: 0; min-height: 44px; margin-top: .3rem; padding: .53rem .65rem; border: 1px solid #8c998e; border-radius: 6px; background: #fff; color: var(--jm-ink); }
+  textarea { resize: vertical; font-family: ui-monospace, monospace; }
+  code { overflow-wrap: anywhere; }
+
+  #import-panel { margin-top: 1.15rem; padding-top: .75rem; border-top: 1px solid var(--jm-line); }
+  #import-panel label, .import-button { margin-top: .65rem; }
+  summary { font-weight: 700; }
+  .actions { display: flex; flex-wrap: wrap; gap: .6rem; margin-top: 1.15rem; }
+  .primary, .secondary, .text-button { display: inline-flex; align-items: center; gap: .3rem; min-height: 42px; padding: .5rem .85rem; border-radius: 6px; font-weight: 750; }
+  .primary { border: 1px solid var(--jm-ink); background: var(--jm-ink); color: #fff; }
+  .primary:hover { background: #344c3d; }
+  .secondary { border: 1px solid #829386; background: #fff; color: var(--jm-ink); text-decoration: none; }
+  .secondary:hover { background: var(--jm-soft); }
+  .text-button { border: 0; background: transparent; color: #31533f; text-decoration: underline; align-self: flex-start; }
+  .remove { margin-top: .4rem; }
+  .error { margin-top: .8rem; padding: .65rem .75rem; background: #fceee5; color: #782f17; border-radius: 6px; }
+
+  .result-panel { border-top: 5px solid var(--jm-accent); }
+  .headline { display: flex; align-items: baseline; flex-wrap: wrap; gap: .45rem; padding-block: .75rem; font-weight: 700; }
+  .headline strong { font-size: clamp(2.3rem, 5vw, 3.6rem); letter-spacing: -.07em; line-height: 1; overflow-wrap: anywhere; }
+  .results > div { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: .5rem; border-top: 1px solid var(--jm-line); padding-block: .55rem; font-size: .9rem; }
+  .results dt { color: var(--jm-muted); }
+  .results dd { margin: 0; text-align: right; font-weight: 700; overflow-wrap: anywhere; }
+  .privacy { margin-top: 1rem; }
+
+  .breakdown { grid-column: 1 / -1; }
+  .table-scroll { overflow-x: auto; margin-top: .7rem; }
+  table { width: 100%; border-collapse: collapse; font-size: .9rem; font-variant-numeric: tabular-nums; }
+  caption { padding-bottom: .4rem; text-align: left; color: var(--jm-muted); }
+  th, td { padding: .6rem; border-bottom: 1px solid var(--jm-line); text-align: left; overflow-wrap: anywhere; }
+  thead th { background: var(--jm-soft); }
+  .guide { padding-block: clamp(2.75rem, 8vw, 5rem); }
+  .guide ol { padding-left: 1.3rem; }
+  .guide li { margin-block: .55rem; }
+  .example-card { padding: 1.2rem; border: 1px solid var(--jm-line); border-radius: var(--jm-radius); background: var(--jm-soft); }
+  .example-card p, .faq p { margin-top: .65rem; }
+  .faq { padding-bottom: clamp(2rem, 6vw, 4rem); }
+  .faq h2 { margin-bottom: .55rem; }
+  .faq details { border-bottom: 1px solid var(--jm-line); padding-block: .8rem; }
+  .faq p { max-width: 70ch; }
+
+  @media (max-width: 760px) {
+    .layout, .guide { grid-template-columns: 1fr; }
+  }
+
+  @media (max-width: 430px) {
+    .fields { grid-template-columns: 1fr; }
+
+  }
+
+  @media print {
+    body { background: #fff; }
+    .site-header, .site-footer, .skip, .jm-hero, form, .guide, .faq, .result-actions, .privacy { display: none; }
+    .layout { display: block; width: 100%; margin: 0; }
+    .panel { padding: .6rem 0; border: 0; box-shadow: none; }
+    .table-scroll { overflow: visible; }
+    tr { break-inside: avoid; }
+  }
+</style>

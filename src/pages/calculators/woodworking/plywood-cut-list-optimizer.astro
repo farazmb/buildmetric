@@ -1,0 +1,639 @@
+---
+import Layout from '../../../layouts/Layout.astro';
+import LoadExample from '../../../components/LoadExample.astro';
+
+const title = 'Plywood Cut List Optimizer: Sheet Layout & Saw Kerf | Jobsite Math';
+
+const description =
+  'Plan rectangular plywood and MDF cuts with saw kerf, grain direction, and edge trim. Get a printable cutting diagram, cut sequence, and offcut list for each sheet.';
+---
+
+<Layout current="plywood" heading={"Plywood cut list optimizer"} intro={"Turn your part dimensions into sheet layouts with room for the blade, the right grain orientation, and a cut sequence you can print."} {title} {description}>
+  <section class="wrap layout jm-worksheet" id="calculator" tabindex="-1" aria-labelledby="calc-title">
+    <form class="panel jm-card" id="cut-form" novalidate>
+      <div class="panel-heading">
+        <div>
+          <h2 id="calc-title">Set your sheet and part sizes</h2>
+          <p class="hint">Use one stock size, material, and thickness per plan.</p>
+        </div>
+        <LoadExample id="example" />
+      </div>
+
+      <fieldset>
+        <legend>Sheet stock</legend>
+        <div class="fields">
+          <label>Measurement unit
+            <select name="unit">
+              <option value="in">Inches</option>
+              <option value="mm">Millimeters</option>
+            </select>
+          </label>
+          <label>Full sheet length <input name="length" type="number" min="0" step="any" value="96" /></label>
+          <label>Full sheet width <input name="width" type="number" min="0" step="any" value="48" /></label>
+          <label>Saw kerf <input name="kerf" type="number" min="0" step="any" value="0.125" aria-describedby="kerf-help" /></label>
+          <label>Trim removed from each edge <input name="trim" type="number" min="0" step="any" value="0" aria-describedby="trim-help" /></label>
+          <label>Cost per sheet ($) <input name="price" type="number" min="0" step="any" placeholder="Optional" /></label>
+        </div>
+        <p class="hint">Use the selected unit for every dimension. Changing the unit does not convert values already entered.</p>
+        <p class="hint" id="kerf-help">Use the width of material your blade removes. A 1/8 in kerf is 0.125 in.</p>
+        <p class="hint" id="trim-help">Enter how much stock is lost at each edge, including the trim cut. The reported cut sequence begins after that trim.</p>
+      </fieldset>
+
+      <div id="parts"></div>
+      <button class="secondary" id="add-part" type="button">
+        <span aria-hidden="true">+</span> Add part
+      </button>
+      <p class="hint" id="grain-help">Clear “Allow 90° rotation” when the part length must follow the sheet length. Verify the actual grain direction before using the plan.</p>
+
+      <div class="actions">
+        <button class="primary" type="submit">Optimize cut list</button>
+        <button class="text-button" type="reset">Reset</button>
+      </div>
+      <p class="error" id="error" role="alert" hidden></p>
+      <noscript><p>Enable JavaScript to generate a layout. The worked example and measurement guide are below.</p></noscript>
+    </form>
+
+    <aside class="panel jm-card result-panel" aria-labelledby="result-title">
+      <h2 id="result-title" tabindex="-1">Your cutting plan</h2>
+      <p class="hint" id="empty">Add finished part dimensions to see your sheet count.</p>
+
+      <div id="result" hidden>
+        <div class="headline"><strong id="count"></strong><span id="count-label"></span></div>
+        <dl class="results" id="totals"></dl>
+        <p class="hint">Utilization is finished part area divided by the area of the full sheets purchased. The remaining area includes kerf, edge trim, and offcuts.</p>
+        <div class="actions result-actions">
+          <a class="secondary" href="#diagrams">View sheet layouts</a>
+          <button class="secondary" id="print" type="button">Print plan</button>
+        </div>
+      </div>
+
+      <p class="hint privacy">Your dimensions stay in this browser.</p>
+    </aside>
+
+    <section class="panel sheet-section" id="diagrams" aria-labelledby="diagrams-title" hidden>
+      <h2 id="diagrams-title">Sheet layouts and cut sequence</h2>
+      <p class="hint" id="stock-note"></p>
+      <p class="hint">The upper-left corner of the full sheet is the origin. X runs along the sheet length and Y along the width. Cut positions mark the kept-part edge of the kerf. The blade removes material on the increasing-coordinate side.</p>
+      <div id="sheet-list"></div>
+    </section>
+
+    <p class="sr-only" id="status" role="status"></p>
+  </section>
+
+  <section class="wrap guide" id="method" aria-labelledby="method-title">
+    <div>
+      <h2 id="method-title">How to make a plywood cutting list</h2>
+      <ol>
+        <li><strong>Enter the actual sheet dimensions.</strong> Measure the stock and allow for any damaged or out-of-square edges you’ll trim away.</li>
+        <li><strong>List finished part sizes and quantities.</strong> Add any machining allowance to the dimensions before entering them. Lock rotation for grain-sensitive parts.</li>
+        <li><strong>Account for the saw kerf.</strong> Kerf is the width removed by the blade. Two 24 in pieces need more than 48 in of stock when you have to cut between them.</li>
+        <li><strong>Check the sheet diagrams.</strong> The planner tries three part orders and two split directions. Each cut crosses the current rectangular workpiece. It selects the layout using the fewest sheets among the layouts it tries.</li>
+      </ol>
+      <p>See <a href="https://www.freudtools.com/public/catalog/freud-catalog/docs/Freud_GPCatalog_2020_LOWRES.pdf#page=29">Freud’s explanation of kerf and blade plate thickness</a>.</p>
+    </div>
+
+    <aside class="example-card">
+      <h3>Worked example: cabinet parts</h3>
+      <p>A 96 × 48 in sheet with a 0.125 in kerf can fit <strong>two 47 × 22 in sides</strong> and <strong>four 23 × 11.5 in shelves</strong>.</p>
+      <p>The finished parts occupy <strong>3,126 in²</strong> out of <strong>4,608 in²</strong> purchased, about <strong>67.84%</strong> of one sheet.</p>
+      <a href="#calculator">Open the cut list calculator</a>
+    </aside>
+  </section>
+
+  <section class="wrap faq" id="faq" aria-labelledby="faq-title">
+    <h2 id="faq-title">Cut list optimizer FAQs</h2>
+    <details>
+      <summary>What does saw kerf mean in a cutting diagram?</summary>
+      <p>Kerf is the width of the slot the blade leaves in the material. The planner reserves that width on the offcut side of each cut. It requires room for a full kerf whenever the part doesn’t end flush with the existing edge.</p>
+    </details>
+    <details>
+      <summary>Can I use this for MDF or melamine?</summary>
+      <p>Yes. The layout works for rectangular panels in plywood, MDF, melamine, or similar sheet goods. Run a separate plan for each stock size and material.</p>
+    </details>
+    <details>
+      <summary>How do I keep the plywood grain running the same way?</summary>
+      <p>Clear the rotation option and enter the part’s grain direction as its length. The layout will keep that dimension parallel to the length of the sheet.</p>
+    </details>
+    <details>
+      <summary>Is the sheet count guaranteed to be the minimum?</summary>
+      <p>The planner compares six candidate arrangements. Another arrangement may use fewer sheets or leave larger pieces. Review the diagrams and the offcut dimensions when deciding what to buy.</p>
+    </details>
+  </section>
+
+  <template id="part-template">
+    <fieldset class="part">
+      <legend></legend>
+      <div class="fields">
+        <label>Part name <input name="label" type="text" maxlength="60" placeholder="e.g. Shelf" /></label>
+        <label>Quantity <input name="quantity" type="number" min="1" step="1" value="1" /></label>
+        <label>Finished length <input name="part-length" type="number" min="0" step="any" /></label>
+        <label>Finished width <input name="part-width" type="number" min="0" step="any" /></label>
+        <label class="check"><input name="rotate" type="checkbox" checked aria-describedby="grain-help" /> Allow 90° rotation</label>
+      </div>
+      <button class="text-button remove" type="button">Remove part</button>
+    </fieldset>
+  </template>
+</Layout>
+
+<script>
+  type Axis = 'x' | 'y';
+  type Rect = { x: number; y: number; w: number; h: number };
+  type Part = { id: string; label: string; w: number; h: number; rotate: boolean };
+  type Placed = Rect & { part: Part; rotated: boolean };
+  type Cut = { axis: Axis; at: number; from: number; to: number };
+  type Sheet = { free: Rect[]; parts: Placed[]; cuts: Cut[] };
+
+  const ticks = 10_000;
+  const maxParts = 200;
+  const byId = (id: string) => document.getElementById(id)!;
+  const form = document.querySelector<HTMLFormElement>('#cut-form')!;
+  const template = document.querySelector<HTMLTemplateElement>('#part-template')!;
+  const add = document.querySelector<HTMLButtonElement>('#add-part')!;
+  const partRows = byId('parts');
+  const result = byId('result');
+  const diagrams = byId('diagrams');
+  const empty = byId('empty');
+  const error = byId('error');
+  const initialMessage = empty.textContent ?? '';
+
+  const number = new Intl.NumberFormat('en-US', { maximumFractionDigits: 4 });
+  const percent = new Intl.NumberFormat('en-US', { maximumFractionDigits: 2 });
+  const money = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' });
+
+  const field = (parent: ParentNode, name: string) =>
+    parent.querySelector<HTMLInputElement>(`input[name="${name}"]`)!;
+  const units = () => form.querySelector<HTMLSelectElement>('select[name="unit"]')!.value;
+  const format = (n: number) => number.format(n / ticks);
+  const size = (w: number, h: number) => `${format(w)} × ${format(h)} ${units()}`;
+  const areaOf = (r: { w: number; h: number }) => r.w * r.h;
+
+  function text(id: string, value: string) {
+    byId(id).textContent = value;
+  }
+
+  function fail(input: HTMLInputElement, message: string): never {
+    input.focus();
+    throw new Error(message);
+  }
+
+  function dimension(input: HTMLInputElement, label: string, zero = false) {
+    const value = input.valueAsNumber;
+    const scaled = value * ticks;
+    const rounded = Math.round(scaled);
+
+    if (!Number.isFinite(value) || (zero ? rounded < 0 || value < 0 : rounded <= 0) ||
+      value > 10_000 || Math.abs(scaled - rounded) > 0.000001) {
+      return fail(input, `Enter ${zero ? 'zero or ' : ''}a positive ${label} up to 10,000, with at most four decimal places.`);
+    }
+
+    return rounded;
+  }
+
+  function invalidate() {
+    if (!result.hidden) empty.textContent = 'Inputs changed. Optimize again to update the plan.';
+    result.hidden = diagrams.hidden = error.hidden = true;
+    empty.hidden = false;
+    text('status', '');
+  }
+
+  function labelRows() {
+    const rows = [...partRows.querySelectorAll<HTMLFieldSetElement>('.part')];
+    rows.forEach((row, index) => {
+      row.querySelector('legend')!.textContent = `Part group ${index + 1}`;
+      const remove = row.querySelector<HTMLButtonElement>('.remove')!;
+      remove.hidden = rows.length === 1;
+      remove.setAttribute('aria-label', `Remove part group ${index + 1}`);
+    });
+  }
+
+  function addRow(focus = false) {
+    const row = template.content.firstElementChild!.cloneNode(true) as HTMLFieldSetElement;
+    row.querySelector('.remove')!.addEventListener('click', () => {
+      row.remove();
+      labelRows();
+      invalidate();
+      add.focus();
+    });
+    partRows.append(row);
+    labelRows();
+    if (focus) field(row, 'label').focus();
+    return row;
+  }
+
+  function readParts() {
+    const parts: Part[] = [];
+
+    partRows.querySelectorAll<HTMLFieldSetElement>('.part').forEach((row, index) => {
+      const label = field(row, 'label').value.trim() || `Part group ${index + 1}`;
+      const quantityField = field(row, 'quantity');
+      const quantity = quantityField.valueAsNumber;
+
+      if (!Number.isSafeInteger(quantity) || quantity < 1 || parts.length + quantity > maxParts) {
+        fail(quantityField, `Enter a whole quantity for ${label}. A plan can contain up to ${maxParts} parts.`);
+      }
+
+      const w = dimension(field(row, 'part-length'), `length for ${label}`);
+      const h = dimension(field(row, 'part-width'), `width for ${label}`);
+      const rotate = field(row, 'rotate').checked;
+
+      for (let i = 0; i < quantity; i++) {
+        parts.push({ id: `P${parts.length + 1}`, label, w, h, rotate });
+      }
+    });
+
+    return parts;
+  }
+
+  function fitsEdge(stock: number, part: number, kerf: number) {
+    const remainder = stock - part;
+    return remainder === 0 || (remainder > 0 && remainder >= kerf);
+  }
+
+  function orientations(part: Part) {
+    const choices = [{ w: part.w, h: part.h, rotated: false }];
+    if (part.rotate && part.w !== part.h) {
+      choices.push({ w: part.h, h: part.w, rotated: true });
+    }
+    return choices;
+  }
+
+  function split(rect: Rect, axis: Axis, keptSize: number, kerf: number, sheet: Sheet): Rect {
+    const span = axis === 'x' ? rect.w : rect.h;
+    if (span === keptSize) return rect;
+
+    const at = (axis === 'x' ? rect.x : rect.y) + keptSize;
+    const from = axis === 'x' ? rect.y : rect.x;
+    const to = from + (axis === 'x' ? rect.h : rect.w);
+    sheet.cuts.push({ axis, at, from, to });
+
+    const remainder = span - keptSize - kerf;
+    if (remainder > 0) {
+      sheet.free.push(axis === 'x'
+        ? { x: at + kerf, y: rect.y, w: remainder, h: rect.h }
+        : { x: rect.x, y: at + kerf, w: rect.w, h: remainder });
+    }
+
+    return axis === 'x' ? { ...rect, w: keptSize } : { ...rect, h: keptSize };
+  }
+
+  function pack(parts: Part[], stock: Rect, kerf: number, first: Axis) {
+    const sheets: Sheet[] = [];
+
+    for (const part of parts) {
+      const choices = orientations(part);
+      let best: {
+        sheet: Sheet;
+        index: number;
+        choice: typeof choices[number];
+        waste: number;
+        shortGap: number;
+      } | undefined;
+
+      function consider(sheet: Sheet) {
+        sheet.free.forEach((rect, index) => {
+          for (const choice of choices) {
+            if (!fitsEdge(rect.w, choice.w, kerf) || !fitsEdge(rect.h, choice.h, kerf)) continue;
+
+            const waste = areaOf(rect) - areaOf(choice);
+            const shortGap = Math.min(rect.w - choice.w, rect.h - choice.h);
+            if (!best || waste < best.waste || (waste === best.waste && shortGap < best.shortGap)) {
+              best = { sheet, index, choice, waste, shortGap };
+            }
+          }
+        });
+      }
+
+      sheets.forEach(consider);
+
+      if (!best) {
+        const newSheet: Sheet = { free: [{ ...stock }], parts: [], cuts: [] };
+        consider(newSheet);
+        if (!best) throw new Error(`${part.label} does not fit the trimmed sheet with the selected rotation and kerf.`);
+        sheets.push(newSheet);
+      }
+
+      const { sheet, index, choice } = best;
+      const [rect] = sheet.free.splice(index, 1);
+      const second: Axis = first === 'x' ? 'y' : 'x';
+      const firstSize = first === 'x' ? choice.w : choice.h;
+      const secondSize = second === 'x' ? choice.w : choice.h;
+      const kept = split(split(rect, first, firstSize, kerf, sheet), second, secondSize, kerf, sheet);
+      sheet.parts.push({ ...kept, part, rotated: choice.rotated });
+    }
+
+    return sheets;
+  }
+
+  function optimize(parts: Part[], stock: Rect, kerf: number) {
+    const sorts = [
+      (a: Part, b: Part) => areaOf(b) - areaOf(a),
+      (a: Part, b: Part) => Math.max(b.w, b.h) - Math.max(a.w, a.h) || areaOf(b) - areaOf(a),
+      (a: Part, b: Part) => Math.min(b.w, b.h) - Math.min(a.w, a.h) || areaOf(b) - areaOf(a),
+    ];
+    const candidates = sorts.flatMap((compare) => {
+      const sorted = [...parts].sort(compare);
+      return [pack(sorted, stock, kerf, 'x'), pack(sorted, stock, kerf, 'y')];
+    });
+
+    const cuts = (sheets: Sheet[]) => sheets.reduce((sum, sheet) => sum + sheet.cuts.length, 0);
+    const largest = (sheets: Sheet[]) => sheets.reduce(
+      (max, sheet) => sheet.free.reduce((value, rect) => Math.max(value, areaOf(rect)), max),
+      0,
+    );
+
+    candidates.sort((a, b) => a.length - b.length || cuts(a) - cuts(b) || largest(b) - largest(a));
+    return candidates[0];
+  }
+
+  function element<K extends keyof HTMLElementTagNameMap>(tag: K, value = '') {
+    const node = document.createElement(tag);
+    node.textContent = value;
+    return node;
+  }
+
+  function table(title: string, headers: string[], rows: string[][]) {
+    const region = element('div');
+    region.className = 'table-scroll';
+    region.tabIndex = 0;
+    region.setAttribute('role', 'region');
+    region.setAttribute('aria-label', title);
+
+    const grid = element('table');
+    const head = element('thead');
+    const heading = element('tr');
+    for (const label of headers) {
+      const th = element('th', label);
+      th.scope = 'col';
+      heading.append(th);
+    }
+    head.append(heading);
+
+    const body = element('tbody');
+    for (const values of rows) {
+      const row = element('tr');
+      values.forEach((value, index) => {
+        const cell = index === 0 ? element('th', value) : element('td', value);
+        if (cell instanceof HTMLTableCellElement && index === 0) cell.scope = 'row';
+        row.append(cell);
+      });
+      body.append(row);
+    }
+
+    grid.append(element('caption', title), head, body);
+    region.append(grid);
+    return region;
+  }
+
+  function renderSheets(sheets: Sheet[], fullLength: number, fullWidth: number, stock: Rect) {
+    const fragment = document.createDocumentFragment();
+    const position = (node: HTMLElement, rect: Rect) => {
+      node.style.left = `${100 * rect.x / fullLength}%`;
+      node.style.top = `${100 * rect.y / fullWidth}%`;
+      node.style.width = `${100 * rect.w / fullLength}%`;
+      node.style.height = `${100 * rect.h / fullWidth}%`;
+    };
+
+    sheets.forEach((sheet, index) => {
+      const article = element('article');
+      article.className = 'sheet-card';
+      const plot = element('div');
+      plot.className = 'plot';
+      plot.setAttribute('aria-hidden', 'true');
+      plot.style.aspectRatio = String(Math.min(6, Math.max(0.25, fullLength / fullWidth)));
+
+      const usable = element('span');
+      usable.className = 'usable';
+      position(usable, stock);
+      plot.append(usable);
+
+      for (const rect of sheet.free) {
+        const block = element('span');
+        block.className = 'offcut';
+        position(block, rect);
+        plot.append(block);
+      }
+
+      for (const part of sheet.parts) {
+        const block = element('span', part.part.id);
+        block.className = 'placed';
+        position(block, part);
+        plot.append(block);
+      }
+
+      article.append(element('h3', `Sheet ${index + 1}`), plot);
+      article.append(table(`Finished parts · ${units()}`, ['Part', 'Name', 'X', 'Y', 'Length × width on sheet', 'Turned'], sheet.parts.map((part) => [
+        part.part.id, part.part.label, format(part.x), format(part.y), size(part.w, part.h), part.rotated ? '90°' : 'No',
+      ])));
+
+      if (sheet.cuts.length) {
+        article.append(table(`Cut order after edge trim · ${units()}`, ['Step', 'Kerf starts at', 'Span on other axis'], sheet.cuts.map((cut, i) => [
+          String(i + 1), `${cut.axis.toUpperCase()} = ${format(cut.at)}`, `${format(cut.from)} to ${format(cut.to)}`,
+        ])));
+      }
+
+      if (sheet.free.length) {
+        const offcuts = [...sheet.free].sort((a, b) => areaOf(b) - areaOf(a));
+        article.append(table('Remaining rectangular offcuts', ['Piece', 'X', 'Y', 'Length × width'], offcuts.map((rect, i) => [
+          String(i + 1), format(rect.x), format(rect.y), size(rect.w, rect.h),
+        ])));
+      }
+
+      fragment.append(article);
+    });
+
+    byId('sheet-list').replaceChildren(fragment);
+  }
+
+  function calculate() {
+    invalidate();
+
+    try {
+      const length = dimension(field(form, 'length'), 'sheet length');
+      const width = dimension(field(form, 'width'), 'sheet width');
+      const kerf = dimension(field(form, 'kerf'), 'kerf', true);
+      const trim = dimension(field(form, 'trim'), 'edge trim', true);
+      const stock = { x: trim, y: trim, w: length - 2 * trim, h: width - 2 * trim };
+      if (stock.w <= 0 || stock.h <= 0) fail(field(form, 'trim'), 'Edge trim must leave a positive usable length and width.');
+
+      const priceField = field(form, 'price');
+      const price = priceField.value === '' && !priceField.validity.badInput ? undefined : priceField.valueAsNumber;
+      if (price !== undefined && (!Number.isFinite(price) || price < 0)) {
+        fail(priceField, 'Enter zero or a positive sheet price.');
+      }
+
+      const parts = readParts();
+      if (!parts.length) throw new Error('Add at least one part.');
+      const sheets = optimize(parts, stock, kerf);
+      const partArea = parts.reduce((sum, part) => sum + areaOf(part), 0);
+      const utilization = 100 * partArea / (sheets.length * length * width);
+      const cost = price === undefined ? undefined : price * sheets.length;
+      if (cost !== undefined && !Number.isFinite(cost)) fail(priceField, 'The estimated material cost is outside the supported range.');
+
+      const lines = [
+        ['Finished parts', String(parts.length)],
+        ['Full sheet size', size(length, width)],
+        ['Usable area per sheet', size(stock.w, stock.h)],
+        ['Finished parts / purchased area', `${percent.format(utilization)}%`],
+        ['Cuts after edge trim', String(sheets.reduce((sum, sheet) => sum + sheet.cuts.length, 0))],
+      ];
+      if (cost !== undefined) lines.push(['Estimated sheet cost', money.format(cost)]);
+
+      byId('totals').replaceChildren(...lines.map(([label, value]) => {
+        const row = element('div');
+        row.append(element('dt', label), element('dd', value));
+        return row;
+      }));
+
+      text('count', String(sheets.length));
+      text('count-label', sheets.length === 1 ? 'sheet in this layout' : 'sheets in this layout');
+      text('stock-note', `Full sheet: ${size(length, width)} · Kerf: ${format(kerf)} ${units()} · Edge trim: ${format(trim)} ${units()} per side.`);
+      renderSheets(sheets, length, width, stock);
+
+      empty.hidden = true;
+      result.hidden = diagrams.hidden = false;
+      text('status', `Layout ready. ${parts.length} parts on ${sheets.length} sheets.`);
+
+      const heading = byId('result-title');
+      if (heading.getBoundingClientRect().bottom > window.innerHeight) heading.focus();
+    } catch (failure) {
+      error.textContent = failure instanceof Error ? failure.message : 'Check the sheet and part dimensions.';
+      error.hidden = false;
+    }
+  }
+
+  add.addEventListener('click', () => { addRow(true); invalidate(); });
+  form.addEventListener('input', invalidate);
+  form.addEventListener('change', invalidate);
+  form.addEventListener('submit', (event) => { event.preventDefault(); calculate(); });
+  form.addEventListener('reset', () => {
+    queueMicrotask(() => {
+      partRows.replaceChildren();
+      addRow();
+      invalidate();
+      empty.textContent = initialMessage;
+    });
+  });
+
+  byId('example').addEventListener('click', () => {
+    form.reset();
+    queueMicrotask(() => {
+      const side = partRows.querySelector('.part')!;
+      const shelf = addRow();
+
+      for (const [key, value] of Object.entries({ label: 'Side', quantity: '2', 'part-length': '47', 'part-width': '22' })) {
+        field(side, key).value = value;
+      }
+      field(side, 'rotate').checked = false;
+
+      for (const [key, value] of Object.entries({ label: 'Shelf', quantity: '4', 'part-length': '23', 'part-width': '11.5' })) {
+        field(shelf, key).value = value;
+      }
+      calculate();
+    });
+  });
+
+  byId('print').addEventListener('click', () => window.print());
+  addRow();
+</script>
+
+<style is:global>
+  :root {
+    --jm-ink: #1c2b23;
+    --jm-muted: #526056;
+    --jm-page: #f6f5ef;
+    --jm-line: #d7dbd0;
+    --jm-accent: #f0b366;
+    --jm-soft: #eef2e9;
+    --jm-radius: 14px;
+  }
+
+  *, *::before, *::after { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  body { margin: 0; background: var(--jm-page); color: var(--jm-ink); font: 16px/1.55 system-ui, sans-serif; }
+  h1, h2, h3, p, dl { margin: 0; }
+  h1, h2, h3 { line-height: 1.12; letter-spacing: -.035em; }
+  h2 { font-size: clamp(1.5rem, 2.8vw, 2rem); }
+  a { color: inherit; text-underline-offset: .2em; }
+  button, input, select { font: inherit; }
+  button, summary { cursor: pointer; }
+  :focus-visible { outline: 3px solid #a24913; outline-offset: 3px; }
+
+  .wrap { width: min(calc(100% - 2rem), 1160px); margin-inline: auto; }
+  .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+
+  nav a:hover, nav a[aria-current="page"] { text-decoration: underline; }
+
+  .layout, .guide { display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr); align-items: start; gap: 1.2rem; }
+  .panel { min-width: 0; padding: clamp(1rem, 3vw, 1.75rem); border: 1px solid var(--jm-line); border-radius: var(--jm-radius); background: #fff; box-shadow: 0 4px 12px #1c2b2309; }
+  .panel-heading { display: flex; justify-content: space-between; flex-wrap: wrap; gap: .6rem 1rem; margin-bottom: 1rem; }
+  .hint { margin-top: .5rem; color: var(--jm-muted); font-size: .88rem; }
+  fieldset { min-width: 0; margin: 0 0 .85rem; padding: 0; border: 0; }
+  legend { margin-bottom: .5rem; padding: 0; font-weight: 750; }
+  .part { padding: .6rem .85rem .85rem; border: 1px solid var(--jm-line); border-radius: 8px; background: var(--jm-soft); }
+  .part legend { padding-inline: .3rem; }
+  .fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .75rem; }
+  label { display: block; min-width: 0; font-size: .88rem; font-weight: 650; }
+  input:not([type="checkbox"]), select { display: block; width: 100%; min-width: 0; min-height: 44px; margin-top: .3rem; padding: .53rem .65rem; border: 1px solid #8c998e; border-radius: 6px; background: #fff; color: var(--jm-ink); }
+  .check { display: flex; align-items: center; gap: .55rem; min-height: 42px; }
+  .check input { width: 1.15rem; height: 1.15rem; accent-color: var(--jm-ink); }
+
+  .actions { display: flex; flex-wrap: wrap; gap: .6rem; margin-top: 1.15rem; }
+  .primary, .secondary, .text-button { display: inline-flex; align-items: center; gap: .3rem; min-height: 42px; padding: .5rem .85rem; border-radius: 6px; font-weight: 750; }
+  .primary { border: 1px solid var(--jm-ink); background: var(--jm-ink); color: #fff; }
+  .primary:hover { background: #344c3d; }
+  .secondary { border: 1px solid #829386; background: #fff; color: var(--jm-ink); text-decoration: none; }
+  .secondary:hover { background: var(--jm-soft); }
+  .text-button { border: 0; background: transparent; color: #31533f; text-decoration: underline; align-self: flex-start; }
+  .error { margin-top: .8rem; padding: .65rem .75rem; background: #fceee5; color: #782f17; border-radius: 6px; }
+
+  .result-panel { border-top: 5px solid var(--jm-accent); }
+  .headline { display: flex; align-items: baseline; flex-wrap: wrap; gap: .45rem; padding-block: .75rem; font-weight: 700; }
+  .headline strong { font-size: clamp(2.3rem, 5vw, 3.6rem); letter-spacing: -.07em; line-height: 1; }
+  .results > div { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: .5rem; border-top: 1px solid var(--jm-line); padding-block: .55rem; font-size: .9rem; }
+  .results dt { color: var(--jm-muted); }
+  .results dd { margin: 0; text-align: right; font-weight: 700; overflow-wrap: anywhere; }
+  .privacy { margin-top: 1rem; }
+
+  .sheet-section { grid-column: 1 / -1; }
+  .sheet-card { margin-top: 1.25rem; padding-top: 1rem; border-top: 1px solid var(--jm-line); }
+  .plot { position: relative; width: min(100%, 38rem); margin-top: .75rem; overflow: hidden; border: 1px solid var(--jm-ink); background: #e6e9e0; }
+  .plot > span { position: absolute; }
+  .usable { border: 1px dashed #829386; }
+  .offcut { border: 1px dashed #829386; background: #f7f8f2; }
+  .placed { display: grid; place-items: center; overflow: hidden; border: 1px solid #31533f; background: #cfe3d1; font-size: clamp(.62rem, 2vw, .88rem); font-weight: 750; }
+  .table-scroll { overflow-x: auto; margin-top: .7rem; }
+  table { width: 100%; border-collapse: collapse; font-size: .9rem; font-variant-numeric: tabular-nums; }
+  caption { padding-bottom: .4rem; text-align: left; color: var(--jm-muted); }
+  th, td { padding: .6rem; border-bottom: 1px solid var(--jm-line); text-align: left; }
+  thead th { background: var(--jm-soft); }
+
+  .guide { padding-block: clamp(2.75rem, 8vw, 5rem); }
+  .guide ol { padding-left: 1.3rem; }
+  .guide li { margin-block: .55rem; }
+  .example-card { padding: 1.2rem; border: 1px solid var(--jm-line); border-radius: var(--jm-radius); background: var(--jm-soft); }
+  .example-card p, .faq p { margin-top: .65rem; }
+  .example-card a { display: inline-block; margin-top: .75rem; font-weight: 700; }
+  .faq { padding-bottom: clamp(2rem, 6vw, 4rem); }
+  .faq h2 { margin-bottom: .55rem; }
+  .faq details { border-bottom: 1px solid var(--jm-line); padding-block: .8rem; }
+  .faq p { max-width: 70ch; }
+
+  @media (max-width: 760px) {
+    .layout, .guide { grid-template-columns: 1fr; }
+  }
+
+  @media (max-width: 430px) {
+    .fields { grid-template-columns: 1fr; }
+
+  }
+
+  @media print {
+    body { background: #fff; }
+    .site-header, .site-footer, .skip, .jm-hero, form, .guide, .faq, .result-actions, .privacy { display: none; }
+    .layout { display: block; width: 100%; margin: 0; }
+    .panel { padding: .6rem 0; border: 0; box-shadow: none; }
+    .plot { max-width: 100%; break-inside: avoid; }
+    .table-scroll { overflow: visible; }
+    tr { break-inside: avoid; }
+  }
+</style>

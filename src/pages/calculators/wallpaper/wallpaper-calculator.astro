@@ -1,0 +1,697 @@
+---
+import Layout from '../../../layouts/Layout.astro';
+import LoadExample from '../../../components/LoadExample.astro';
+
+const title = 'Wallpaper Calculator: Rolls, Pattern Repeat & Cut List | Jobsite Math';
+
+const description =
+  'Calculate how many wallpaper rolls you need for multiple walls. Plan strips for free match, straight match, or half-drop patterns and print a roll-by-roll cut list.';
+
+---
+
+<Layout current="wallpaper" heading={"Wallpaper calculator"} intro={"Find out how many rolls you need and where to cut each strip, including straight and half-drop patterns."} {title} {description}>
+  <section class="wrap calculator jm-worksheet" id="calculator" tabindex="-1" aria-labelledby="calculator-title">
+    <form id="wallpaper-form" class="panel jm-card" novalidate>
+      <div class="panel-heading">
+        <div>
+          <h2 id="calculator-title">Measure your walls</h2>
+          <p>Add walls in the order you plan to hang them. Use one wallpaper product per estimate.</p>
+        </div>
+        <LoadExample id="load-example" />
+      </div>
+
+      <div id="walls"></div>
+      <button class="secondary" id="add-wall" type="button">
+        <span aria-hidden="true">+</span> Add wall
+      </button>
+      <p class="hint">Use the full width you intend to cover. Include any extra width your corner layout needs. Keep full-height strips for doors and windows unless you have planned those shorter pieces separately.</p>
+
+      <fieldset class="form-section">
+        <legend>Wallpaper roll and pattern</legend>
+        <div class="fields">
+          <label>
+            Usable roll width (in)
+            <input name="roll-width" type="number" min="0" step="any" aria-describedby="roll-help" />
+          </label>
+          <label>
+            Physical roll length (ft)
+            <input name="roll-length" type="number" min="0" step="any" aria-describedby="roll-help" />
+          </label>
+          <label>
+            Top trim per strip (in)
+            <input name="top-trim" type="number" min="0" step="any" aria-describedby="trim-help" />
+          </label>
+          <label>
+            Bottom trim per strip (in)
+            <input name="bottom-trim" type="number" min="0" step="any" aria-describedby="trim-help" />
+          </label>
+          <label>
+            Pattern match
+            <select name="match" id="match">
+              <option value="free">Free match</option>
+              <option value="straight">Straight match</option>
+              <option value="half">Half-drop match</option>
+            </select>
+          </label>
+          <label data-pattern hidden>
+            Full vertical pattern repeat (in)
+            <input name="repeat" type="number" min="0" step="any" disabled />
+          </label>
+          <label data-pattern hidden>
+            First A cut mark from roll start (in)
+            <input name="lead" type="number" min="0" step="any" value="0" aria-describedby="phase-help" disabled />
+          </label>
+        </div>
+        <p class="hint" id="roll-help">Enter the length of the physical roll or bolt you receive. For paper with trim edges, enter the width that remains usable.</p>
+        <p class="hint" id="trim-help">Enter the trim allowances for your product and installation. Use 0 only if your measurements already include the extra length.</p>
+        <p class="hint" id="phase-help" data-pattern hidden>Enter the distance from the start of each roll to the first cut line for your chosen A pattern position. This value must be less than one full repeat. Zero assumes every roll starts at A. Confirm the match on each roll before using the cut marks.</p>
+      </fieldset>
+
+      <details class="options" id="purchase-options">
+        <summary>Spare rolls and material price</summary>
+        <div class="fields">
+          <label>
+            Additional spare rolls
+            <input name="spares" type="number" min="0" step="1" value="0" />
+          </label>
+          <label>
+            Price per physical roll ($)
+            <input name="price" type="number" min="0" step="any" placeholder="Optional" />
+          </label>
+        </div>
+        <p class="hint">Spare rolls add to the purchase quantity. They stay separate from the cut plan. Material price excludes tax and delivery.</p>
+      </details>
+
+      <div class="actions">
+        <button class="primary" type="submit">Calculate wallpaper rolls</button>
+        <button class="text-button" type="reset">Reset</button>
+      </div>
+
+      <p class="errors" id="errors" role="alert" hidden></p>
+      <noscript><p>Enable JavaScript to generate the cut plan. The calculation guide below explains how the estimate works.</p></noscript>
+    </form>
+
+    <aside class="panel jm-card result-panel" aria-labelledby="result-title">
+      <h2 id="result-title" tabindex="-1">Your wallpaper estimate</h2>
+      <p class="hint" id="empty">Enter your wall and roll sizes to calculate how much wallpaper to order.</p>
+
+      <div id="result" hidden>
+        <div class="headline">
+          <strong id="purchase"></strong>
+          <span id="purchase-label">rolls to order</span>
+        </div>
+
+        <dl class="result-list">
+          <div><dt>Rolls used in cut plan</dt><dd id="roll-count"></dd></div>
+          <div><dt>Spare rolls</dt><dd id="spare-count"></dd></div>
+          <div><dt>Full-height strips</dt><dd id="strip-count"></dd></div>
+          <div><dt>Wall area before trim</dt><dd id="wall-area"></dd></div>
+          <div><dt>Length skipped for matching</dt><dd id="matching"></dd></div>
+          <div><dt>Uncut tails across used rolls</dt><dd id="tails"></dd></div>
+          <div id="cost-line" hidden><dt>Estimated roll cost</dt><dd id="cost"></dd></div>
+        </dl>
+
+        <div class="actions result-actions">
+          <a class="secondary" href="#cut-plan">View cut plan</a>
+          <button class="secondary" id="print" type="button">Print cut plan</button>
+        </div>
+      </div>
+
+      <p class="hint privacy">Your measurements and prices stay in this browser.</p>
+    </aside>
+
+    <section class="panel cut-plan" id="cut-plan" aria-labelledby="cut-title" hidden>
+      <h2 id="cut-title">Wallpaper roll cut plan</h2>
+      <p class="hint" id="plan-settings"></p>
+      <p class="hint">Cut positions are measured from the start of each roll. A and B show the two alternating pattern positions for half-drop wallpaper. Check both the motif and hanging direction against the product label before cutting.</p>
+
+      <div class="table-scroll" role="region" tabindex="0" aria-label="Wallpaper strip cut positions">
+        <table>
+          <caption>Strips in hanging order. Measurements are in inches.</caption>
+          <thead>
+            <tr>
+              <th scope="col">Wall / strip</th>
+              <th scope="col">Roll</th>
+              <th scope="col">Match</th>
+              <th scope="col">Start</th>
+              <th scope="col">End</th>
+              <th scope="col">Cut length</th>
+              <th scope="col">Target width</th>
+            </tr>
+          </thead>
+          <tbody id="cut-rows"></tbody>
+        </table>
+      </div>
+
+      <h3 class="subheading">Uncut tail by roll</h3>
+      <p class="hint">These lengths are separate pieces. A tail is only reusable if a later piece fits and its pattern matches.</p>
+      <dl class="result-list" id="roll-tails"></dl>
+    </section>
+
+    <p class="sr-only" id="status" role="status"></p>
+  </section>
+
+  <section class="wrap guide" id="pattern-matching" aria-labelledby="guide-title">
+    <div>
+      <h2 id="guide-title">How many rolls of wallpaper do I need?</h2>
+      <ol>
+        <li><strong>Count the strips wall by wall.</strong> Divide each wall’s width by the usable roll width and round up. The last strip can be narrower, but the cut plan still reserves a full roll-width strip for it.</li>
+        <li><strong>Find the cut length.</strong> Add your top and bottom trim allowances to the wall height. A strip must fit in one continuous piece.</li>
+        <li><strong>Place each cut on an actual roll.</strong> Start the strip at its next matching pattern position. Open a new roll when the next strip will not fit. The current roll can carry over to the next wall.</li>
+        <li><strong>Add any spare rolls.</strong> The cut plan estimates the rolls consumed in your chosen order. Add spares separately for damage, future repairs, or uncertainty about roll starts.</li>
+      </ol>
+
+      <h3 class="subheading">Free match, straight match, and half-drop wallpaper</h3>
+      <div class="table-scroll" role="region" tabindex="0" aria-label="Wallpaper pattern match types">
+        <table>
+          <caption>How the planner sets the start of each strip</caption>
+          <thead>
+            <tr><th scope="col">Pattern match</th><th scope="col">Cut start rule</th></tr>
+          </thead>
+          <tbody>
+            <tr><th scope="row">Free match</th><td>Use the next available length on the roll.</td></tr>
+            <tr><th scope="row">Straight match</th><td>Start every strip at the same position in the vertical repeat.</td></tr>
+            <tr><th scope="row">Half-drop match</th><td>Alternate A and B positions, separated by half of one full vertical repeat.</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <p class="source-note">Check the match symbol and any reverse-hanging instructions on your label. See the <a href="https://www.wallcoverings.org/page/PatternMatches">Wallcoverings Association’s pattern match guide</a> and <a href="https://www.wolfgordon.com/resources/wallcovering-101">Wolf-Gordon’s wallcovering guide</a>.</p>
+    </div>
+
+    <aside class="example-card">
+      <h3>Worked example</h3>
+      <p>One wall is <strong>10 × 8 ft</strong>. The other is <strong>6 × 7.5 ft</strong>. A <strong>20.5 in</strong> usable roll width gives six strips for the first wall and four for the second.</p>
+      <p>With <strong>33 ft</strong> rolls, a <strong>21 in</strong> half-drop repeat, 2 inches of trim at each end, and all rolls starting at A, the cut plan uses <strong>3 rolls</strong>.</p>
+      <p>The first three strips start at <strong>0 in</strong>, <strong>115.5 in</strong>, and <strong>231 in</strong>. Strip four starts on a new roll because its next matching position on roll one leaves too little length.</p>
+      <a href="#calculator">Open the wallpaper calculator</a>
+    </aside>
+  </section>
+
+  <section class="wrap faq" id="faq" aria-labelledby="faq-title">
+    <h2 id="faq-title">Wallpaper calculator FAQs</h2>
+
+    <details>
+      <summary>Can I calculate wallpaper using square footage alone?</summary>
+      <p>Wall area is useful as an overview. Roll count depends on whether the roll can yield the full-height strips you need. Pattern alignment and leftover tails can make two rooms with the same wall area require different roll counts.</p>
+    </details>
+    <details>
+      <summary>Do I subtract doors and windows?</summary>
+      <p>This full-height plan counts the wall width around openings. If your layout uses shorter pieces above or below an opening, plan their cuts and pattern positions separately before reducing your order.</p>
+    </details>
+    <details>
+      <summary>What if my wallpaper label lists a repeat and a drop?</summary>
+      <p>Enter the full vertical repeat. For a true half-drop match, the adjacent strip is offset by half that repeat. Check the label before using this mode if it lists a different offset or a match across more than two strips.</p>
+    </details>
+    <details>
+      <summary>Does the half-drop pattern continue around a corner?</summary>
+      <p>This planner restarts at A on every new wall. If you need a continuous match around a corner, check the hanging order and starting pattern position for the adjoining wall before cutting.</p>
+    </details>
+    <details>
+      <summary>What if rolls begin at different points in the pattern?</summary>
+      <p>The plan uses one starting offset for all rolls. If roll starts differ, check the actual motif and adjust the cut positions before cutting. Give yourself extra material if the starting positions are unknown.</p>
+    </details>
+    <details>
+      <summary>Should I enter a single roll or a double roll?</summary>
+      <p>Use the width and length of the physical roll or bolt you receive. A seller can price paper by a nominal single roll and ship it as a longer bolt. Confirm the physical dimensions and enter the price of that same unit.</p>
+    </details>
+  </section>
+
+  <template id="wall-template">
+    <fieldset class="wall">
+      <legend></legend>
+      <div class="fields">
+        <label>
+          Wall width (ft)
+          <input name="wall-width" type="number" min="0" step="any" />
+        </label>
+        <label>
+          Tallest wall height (ft)
+          <input name="wall-height" type="number" min="0" step="any" />
+        </label>
+      </div>
+      <button class="text-button remove-wall" type="button">Remove wall</button>
+    </fieldset>
+  </template>
+</Layout>
+
+<script>
+  type Match = 'free' | 'straight' | 'half';
+  type Wall = { width: number; height: number };
+  type Cut = {
+    wall: number;
+    strip: number;
+    roll: number;
+    phase: string;
+    start: number;
+    end: number;
+    length: number;
+    width: number;
+  };
+
+  const byId = (id: string) => document.getElementById(id)!;
+  const form = document.querySelector<HTMLFormElement>('#wallpaper-form')!;
+  const template = document.querySelector<HTMLTemplateElement>('#wall-template')!;
+  const match = document.querySelector<HTMLSelectElement>('#match')!;
+  const add = document.querySelector<HTMLButtonElement>('#add-wall')!;
+  const walls = byId('walls');
+  const result = byId('result');
+  const cutPlan = byId('cut-plan');
+  const empty = byId('empty');
+  const errors = byId('errors');
+  const initialMessage = empty.textContent ?? '';
+
+  const inches = new Intl.NumberFormat('en-US', { maximumFractionDigits: 3 });
+  const area = new Intl.NumberFormat('en-US', { maximumFractionDigits: 2 });
+  const integer = new Intl.NumberFormat('en-US', { maximumFractionDigits: 0 });
+  const money = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' });
+
+  function text(id: string, value: string) {
+    byId(id).textContent = value;
+  }
+
+  function field(parent: ParentNode, name: string) {
+    return parent.querySelector<HTMLInputElement>(`input[name="${name}"]`)!;
+  }
+
+  function read(
+    input: HTMLInputElement,
+    label: string,
+    { allowZero = false, optional = false } = {},
+  ): number | undefined {
+    if (optional && input.value === '' && !input.validity.badInput) return undefined;
+    const value = input.valueAsNumber;
+
+    if (!Number.isFinite(value) || (allowZero ? value < 0 : value <= 0)) {
+      const disclosure = input.closest('details');
+      if (disclosure) disclosure.open = true;
+      input.focus();
+      throw new Error(`Enter ${allowZero ? 'zero or a positive number' : 'a positive number'} for ${label}.`);
+    }
+    return value;
+  }
+
+  function invalidate() {
+    if (!result.hidden) empty.textContent = 'Inputs changed. Calculate again to update the cut plan.';
+    result.hidden = cutPlan.hidden = errors.hidden = true;
+    empty.hidden = false;
+    text('status', '');
+  }
+
+  function syncPattern() {
+    const patterned = match.value !== 'free';
+    form.querySelectorAll<HTMLElement>('[data-pattern]').forEach((element) => {
+      element.hidden = !patterned;
+      const input = element.querySelector('input');
+      if (input) input.disabled = !patterned;
+    });
+  }
+
+  function labelWalls() {
+    const rows = [...walls.querySelectorAll<HTMLFieldSetElement>('.wall')];
+    rows.forEach((row, index) => {
+      row.querySelector('legend')!.textContent = `Wall ${index + 1}`;
+      const remove = row.querySelector<HTMLButtonElement>('.remove-wall')!;
+      remove.hidden = rows.length === 1;
+      remove.setAttribute('aria-label', `Remove wall ${index + 1}`);
+    });
+  }
+
+  function addWall(focus = false) {
+    const row = template.content.firstElementChild!.cloneNode(true) as HTMLFieldSetElement;
+    row.querySelector('.remove-wall')!.addEventListener('click', () => {
+      row.remove();
+      labelWalls();
+      invalidate();
+      add.focus();
+    });
+    walls.append(row);
+    labelWalls();
+    if (focus) field(row, 'wall-width').focus();
+    return row;
+  }
+
+  function readWalls(): Wall[] {
+    return [...walls.querySelectorAll<HTMLFieldSetElement>('.wall')].map((row, index) => ({
+      width: read(field(row, 'wall-width'), `wall ${index + 1} width`)! * 12,
+      height: read(field(row, 'wall-height'), `wall ${index + 1} height`)! * 12,
+    }));
+  }
+
+  function closeEnough(first: number, second: number) {
+    const tolerance = 8 * Number.EPSILON * Math.max(1, Math.abs(first), Math.abs(second));
+    return Math.abs(first - second) <= tolerance;
+  }
+
+  function roundUp(value: number) {
+    const nearest = Math.round(value);
+    return nearest >= 1 && closeEnough(value, nearest) ? nearest : Math.ceil(value);
+  }
+
+  function nextStart(cursor: number, origin: number, repeat: number) {
+    if (repeat === 0) return cursor;
+
+    const remainder = (origin - cursor) % repeat;
+    const gap = remainder < 0 ? remainder + repeat : remainder;
+
+    // A cut already on the pattern position needs no extra repeat.
+    if (closeEnough(gap, 0) || closeEnough(gap, repeat)) return cursor;
+    return cursor + gap;
+  }
+
+  function buildPlan(
+    entries: Wall[],
+    rollWidth: number,
+    rollLength: number,
+    trim: number,
+    pattern: Match,
+    repeat: number,
+    lead: number,
+  ) {
+    const counts = entries.map((wall) => roundUp(wall.width / rollWidth));
+    const stripCount = counts.reduce((sum, count) => sum + count, 0);
+    if (!Number.isSafeInteger(stripCount) || stripCount < 1 || stripCount > 400) {
+      throw new Error('This plan supports up to 400 strips. Check the dimensions or divide the job into several plans.');
+    }
+
+    const cuts: Cut[] = [];
+    const tails: number[] = [];
+    let cursor = 0;
+    let skipped = 0;
+    let wallArea = 0;
+
+    entries.forEach((wall, wallIndex) => {
+      const length = wall.height + trim;
+      wallArea += wall.width * wall.height / 144;
+
+      if (!Number.isFinite(length) || !Number.isFinite(wallArea)) {
+        throw new Error(`Wall ${wallIndex + 1} has out-of-range dimensions.`);
+      }
+
+      for (let strip = 0; strip < counts[wallIndex]; strip++) {
+        const phaseB = pattern === 'half' && strip % 2 === 1;
+        const origin = lead + (phaseB ? repeat / 2 : 0);
+
+        let start = nextStart(cursor, origin, repeat);
+        let end = start + length;
+
+        if (end > rollLength && !closeEnough(end, rollLength)) {
+          const freshStart = nextStart(0, origin, repeat);
+          const freshEnd = freshStart + length;
+
+          if (freshEnd > rollLength && !closeEnough(freshEnd, rollLength)) {
+            throw new Error(`Wall ${wallIndex + 1}, strip ${strip + 1} does not fit on a fresh roll at its matching position. Check the length, trim, and pattern settings.`);
+          }
+
+          tails.push(Math.max(0, rollLength - cursor));
+          cursor = 0;
+          start = freshStart;
+          end = freshEnd;
+        }
+
+        skipped += start - cursor;
+
+        cuts.push({
+          wall: wallIndex + 1,
+          strip: strip + 1,
+          roll: tails.length + 1,
+          phase: pattern === 'free' ? 'Free' : phaseB ? 'B' : 'A',
+          start,
+          end: Math.min(end, rollLength),
+          length,
+          width: Math.min(rollWidth, wall.width - strip * rollWidth),
+        });
+
+        cursor = Math.min(end, rollLength);
+      }
+    });
+
+    tails.push(Math.max(0, rollLength - cursor));
+    return { cuts, tails, skipped, wallArea };
+  }
+
+  function renderPlan(plan: ReturnType<typeof buildPlan>) {
+    const fragment = document.createDocumentFragment();
+
+    for (const cut of plan.cuts) {
+      const row = document.createElement('tr');
+      const cells = [
+        `Wall ${cut.wall} / ${cut.strip}`,
+        String(cut.roll),
+        cut.phase,
+        inches.format(cut.start),
+        inches.format(cut.end),
+        inches.format(cut.length),
+        inches.format(cut.width),
+      ];
+      cells.forEach((value, index) => {
+        const cell = document.createElement(index === 0 ? 'th' : 'td');
+        if (index === 0) cell.setAttribute('scope', 'row');
+        cell.textContent = value;
+        row.append(cell);
+      });
+      fragment.append(row);
+    }
+    byId('cut-rows').replaceChildren(fragment);
+
+    const tailRows = plan.tails.map((length, index) => {
+      const row = document.createElement('div');
+      const label = document.createElement('dt');
+      const value = document.createElement('dd');
+      label.textContent = `Roll ${index + 1}`;
+      value.textContent = `${inches.format(length)} in`;
+      row.append(label, value);
+      return row;
+    });
+    byId('roll-tails').replaceChildren(...tailRows);
+  }
+
+  function calculate() {
+    invalidate();
+
+    try {
+      const entries = readWalls();
+      const rollWidth = read(field(form, 'roll-width'), 'usable roll width')!;
+      const lengthFeet = read(field(form, 'roll-length'), 'physical roll length')!;
+      const rollLength = lengthFeet * 12;
+      const top = read(field(form, 'top-trim'), 'top trim', { allowZero: true })!;
+      const bottom = read(field(form, 'bottom-trim'), 'bottom trim', { allowZero: true })!;
+      const pattern = match.value as Match;
+      const repeat = pattern === 'free' ? 0 : read(field(form, 'repeat'), 'full vertical repeat')!;
+      const lead = pattern === 'free' ? 0 : read(field(form, 'lead'), 'first A cut mark', { allowZero: true })!;
+      const spares = read(field(form, 'spares'), 'spare rolls', { allowZero: true })!;
+      const price = read(field(form, 'price'), 'price per roll', { allowZero: true, optional: true });
+
+      if (!Number.isFinite(rollLength) || !Number.isFinite(top + bottom)) {
+        throw new Error('Check the roll length and trim values.');
+      }
+
+      if (repeat > 0 && lead >= repeat) {
+        field(form, 'lead').focus();
+        throw new Error('The first A cut mark must be less than one full pattern repeat.');
+      }
+
+      if (!Number.isSafeInteger(spares)) {
+        const spareInput = field(form, 'spares');
+        const disclosure = spareInput.closest('details');
+        if (disclosure) disclosure.open = true;
+        spareInput.focus();
+        throw new Error('Enter a whole number of spare rolls.');
+      }
+
+      const plan = buildPlan(entries, rollWidth, rollLength, top + bottom, pattern, repeat, lead);
+      const purchase = plan.tails.length + spares;
+      const cost = price === undefined ? undefined : purchase * price;
+
+      if (!Number.isSafeInteger(purchase) || (cost !== undefined && !Number.isFinite(cost))) {
+        throw new Error('Check the spare count and roll price.');
+      }
+
+      const patternText = pattern === 'half' ? 'Half-drop match' : pattern === 'straight' ? 'Straight match' : 'Free match';
+      const setting = `${inches.format(rollWidth)} in wide × ${inches.format(lengthFeet)} ft long · ${patternText} · ${inches.format(top + bottom)} in total trim per strip`;
+      const matchDetail = repeat > 0 ? ` · ${inches.format(repeat)} in repeat · ${inches.format(lead)} in first A cut mark` : '';
+
+      text('purchase', integer.format(purchase));
+      text('purchase-label', purchase === 1 ? 'roll to order' : 'rolls to order');
+      text('roll-count', integer.format(plan.tails.length));
+      text('spare-count', integer.format(spares));
+      text('strip-count', integer.format(plan.cuts.length));
+      text('wall-area', `${area.format(plan.wallArea)} ft²`);
+      text('matching', `${inches.format(plan.skipped)} in`);
+      text('tails', `${inches.format(plan.tails.reduce((sum, value) => sum + value, 0))} in`);
+      text('plan-settings', setting + matchDetail);
+      byId('cost-line').hidden = cost === undefined;
+      if (cost !== undefined) text('cost', money.format(cost));
+
+      renderPlan(plan);
+      empty.hidden = true;
+      result.hidden = cutPlan.hidden = false;
+      text('status', `Cut plan ready. ${plan.tails.length} rolls used for ${plan.cuts.length} strips.`);
+
+      const heading = byId('result-title');
+      if (heading.getBoundingClientRect().bottom > window.innerHeight) heading.focus();
+    } catch (error) {
+      errors.textContent = error instanceof Error ? error.message : 'Check your measurements and try again.';
+      errors.hidden = false;
+    }
+  }
+
+  add.addEventListener('click', () => {
+    addWall(true);
+    invalidate();
+  });
+
+  match.addEventListener('change', syncPattern);
+  form.addEventListener('input', invalidate);
+  form.addEventListener('change', invalidate);
+
+  form.addEventListener('submit', (event) => {
+    event.preventDefault();
+    calculate();
+  });
+
+  form.addEventListener('reset', () => {
+    queueMicrotask(() => {
+      walls.replaceChildren();
+      addWall();
+      syncPattern();
+      invalidate();
+      empty.textContent = initialMessage;
+    });
+  });
+
+  byId('load-example').addEventListener('click', () => {
+    walls.replaceChildren();
+
+    for (const [width, height] of [['10', '8'], ['6', '7.5']]) {
+      const row = addWall();
+      field(row, 'wall-width').value = width;
+      field(row, 'wall-height').value = height;
+    }
+
+    for (const [name, value] of Object.entries({
+      'roll-width': '20.5',
+      'roll-length': '33',
+      'top-trim': '2',
+      'bottom-trim': '2',
+      repeat: '21',
+      lead: '0',
+      spares: '0',
+      price: '',
+    })) {
+      field(form, name).value = value;
+    }
+
+    match.value = 'half';
+    syncPattern();
+    calculate();
+  });
+
+  byId('print').addEventListener('click', () => window.print());
+
+  addWall();
+  syncPattern();
+</script>
+
+<style is:global>
+  :root {
+    --jm-ink: #1c2b23;
+    --jm-muted: #526056;
+    --jm-page: #f6f5ef;
+    --jm-line: #d7dbd0;
+    --jm-accent: #f0b366;
+    --jm-soft: #eef2e9;
+    --jm-radius: 14px;
+    --jm-wrap: 1160px;
+  }
+
+  *, *::before, *::after { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  body { margin: 0; background: var(--jm-page); color: var(--jm-ink); font: 16px/1.55 system-ui, sans-serif; }
+  h1, h2, h3, p, dl { margin: 0; }
+  h1, h2, h3 { line-height: 1.12; letter-spacing: -.035em; }
+  h2 { font-size: clamp(1.5rem, 2.8vw, 2rem); }
+  a { color: inherit; text-underline-offset: .2em; }
+  button, input, select { font: inherit; }
+  button, summary { cursor: pointer; }
+  :focus-visible { outline: 3px solid #a24913; outline-offset: 3px; }
+
+  .wrap { width: min(calc(100% - 2rem), var(--jm-wrap)); margin-inline: auto; }
+  .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+
+  nav a:hover, nav a[aria-current="page"] { text-decoration: underline; }
+
+  .calculator, .guide { display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr); align-items: start; gap: 1.2rem; }
+  .panel { min-width: 0; padding: clamp(1rem, 3vw, 1.75rem); border: 1px solid var(--jm-line); border-radius: var(--jm-radius); background: #fff; box-shadow: 0 4px 12px #1c2b2309; }
+  .panel-heading { display: flex; justify-content: space-between; flex-wrap: wrap; gap: .5rem 1rem; align-items: flex-start; margin-bottom: 1.15rem; }
+  .panel-heading p, .hint { margin-top: .45rem; color: var(--jm-muted); }
+  .hint { font-size: .88rem; }
+
+  fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
+  legend { margin-bottom: .5rem; padding: 0; font-weight: 750; }
+  .wall { margin-bottom: .85rem; padding: .6rem .85rem .85rem; border: 1px solid var(--jm-line); border-radius: 8px; background: var(--jm-soft); }
+  .wall legend { padding-inline: .3rem; }
+  .wall .text-button { margin-top: .4rem; }
+  .fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .75rem; }
+  label { display: block; min-width: 0; font-size: .88rem; font-weight: 650; }
+  input, select { display: block; width: 100%; min-width: 0; min-height: 44px; margin-top: .3rem; padding: .53rem .65rem; border: 1px solid #8c998e; border-radius: 6px; background: #fff; color: var(--jm-ink); }
+  .form-section, .options { margin-top: 1.2rem; padding-top: .75rem; border-top: 1px solid var(--jm-line); }
+  .options .fields { margin-top: .65rem; }
+  summary { font-weight: 700; }
+
+  .actions { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem; margin-top: 1.15rem; }
+  .primary, .secondary, .text-button { display: inline-flex; align-items: center; gap: .3rem; min-height: 42px; padding: .5rem .85rem; border-radius: 6px; font-weight: 750; }
+  .primary { border: 1px solid var(--jm-ink); background: var(--jm-ink); color: #fff; }
+  .primary:hover { background: #344c3d; }
+  .secondary { border: 1px solid #829386; background: #fff; color: var(--jm-ink); text-decoration: none; }
+  .secondary:hover { background: var(--jm-soft); }
+  .text-button { border: 0; background: transparent; color: #31533f; text-decoration: underline; }
+  .errors { margin-top: .8rem; padding: .65rem .75rem; background: #fceee5; color: #782f17; border-radius: 6px; }
+
+  .result-panel { border-top: 5px solid var(--jm-accent); }
+  .headline { display: flex; align-items: baseline; flex-wrap: wrap; gap: .45rem; padding-block: .75rem; }
+  .headline strong { font-size: clamp(2.3rem, 5vw, 3.6rem); line-height: 1; letter-spacing: -.07em; overflow-wrap: anywhere; }
+  .headline span { font-weight: 700; }
+  .result-list > div { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: .5rem; border-top: 1px solid var(--jm-line); padding-block: .55rem; font-size: .9rem; }
+  .result-list dt { color: var(--jm-muted); }
+  .result-list dd { margin: 0; text-align: right; font-weight: 700; overflow-wrap: anywhere; }
+  .privacy { margin-top: 1rem; }
+  .cut-plan { grid-column: 1 / -1; }
+  .cut-plan .result-list { margin-top: .65rem; }
+
+  .table-scroll { overflow-x: auto; margin-top: .7rem; }
+  table { width: 100%; border-collapse: collapse; font-size: .9rem; font-variant-numeric: tabular-nums; }
+  caption { padding-bottom: .4rem; text-align: left; color: var(--jm-muted); }
+  th, td { padding: .6rem; border-bottom: 1px solid var(--jm-line); text-align: left; }
+  thead th { background: var(--jm-soft); }
+  .subheading { margin-top: 1.4rem; }
+  .guide { padding-block: clamp(2.75rem, 8vw, 5rem); }
+  .guide ol { padding-left: 1.3rem; }
+  .guide li { margin-block: .55rem; }
+  .source-note { margin-top: .85rem; }
+  .example-card { padding: 1.2rem; border: 1px solid var(--jm-line); border-radius: var(--jm-radius); background: var(--jm-soft); }
+  .example-card p, .faq p { margin-top: .65rem; }
+  .example-card a { display: inline-block; margin-top: .8rem; font-weight: 700; }
+  .faq { padding-bottom: clamp(2.5rem, 7vw, 4.5rem); }
+  .faq h2 { margin-bottom: .55rem; }
+  .faq details { border-bottom: 1px solid var(--jm-line); padding-block: .8rem; }
+  .faq p { max-width: 70ch; }
+
+  @media (max-width: 760px) {
+    .calculator, .guide { grid-template-columns: 1fr; }
+  }
+
+  @media (max-width: 430px) {
+    .fields { grid-template-columns: 1fr; }
+
+  }
+
+  @media print {
+    body { background: #fff; }
+    .site-header, .site-footer, .jm-hero, .skip, form, .guide, .faq, .result-actions, .privacy { display: none; }
+    .calculator { display: block; width: 100%; margin: 0; }
+    .panel { padding: .6rem 0; border: 0; box-shadow: none; }
+    .table-scroll { overflow: visible; }
+    tr { break-inside: avoid; }
+  }
+</style>

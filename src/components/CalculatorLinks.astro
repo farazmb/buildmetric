@@ -1,0 +1,21 @@
+---
+import { calculatorGroups, type CalculatorId } from '../lib/calculators';
+
+interface Props {
+  current?: CalculatorId;
+}
+
+const { current } = Astro.props;
+---
+<div class="jm-groups">
+  {Array.from(calculatorGroups, ([category, tools]) => (
+    <div class="jm-group">
+      <p>{category}</p>
+      <ul>
+        {tools.map(({ id, href, label }) => (
+          <li><a href={href} aria-current={id === current ? 'page' : undefined}>{label}</a></li>
+        ))}
+      </ul>
+    </div>
+  ))}
+</div>

@@ -1,0 +1,78 @@
+---
+import { brand, calculatorHref, directoryHref, sitePath, type CalculatorId } from '../lib/calculators';
+import CalculatorLinks from './CalculatorLinks.astro';
+
+interface Props {
+  current?: CalculatorId;
+  onDirectory: boolean;
+}
+
+const { current, onDirectory } = Astro.props;
+---
+<a class="jm-skip" href={current ? '#calculator' : '#main-content'}>{current ? 'Skip to the calculator' : 'Skip to content'}</a>
+<header class="jm-header">
+  <div class="jm-wrap jm-header-inner">
+    <a class="jm-brand" href={calculatorHref('gravel')} aria-label="Jobsite Math home">
+      <img src={sitePath('/favicon.svg')} width="34" height="34" alt="" />
+      {brand}
+    </a>
+    <nav class="jm-main-nav" aria-label="Main navigation">
+      <details class="jm-menu">
+        <summary><span class="jm-grid-icon" aria-hidden="true"></span> Calculators</summary>
+        <div class="jm-dropdown">
+          <div class="jm-wrap jm-tray">
+            <div class="jm-tray-overview">
+              <p>Calculator directory</p>
+              <a class="jm-forward" href={directoryHref} aria-current={onDirectory ? 'page' : undefined}>
+                View all tools <span aria-hidden="true">→</span>
+              </a>
+            </div>
+            <CalculatorLinks {current} />
+          </div>
+        </div>
+      </details>
+    </nav>
+  </div>
+</header>
+
+<script>
+  const menu = document.querySelector<HTMLDetailsElement>('.jm-menu');
+  const trigger = menu?.querySelector('summary');
+
+  if (menu && trigger) {
+    let clickedOpen = false;
+
+    function closeMenu(restoreFocus = false) {
+      if (!menu || !trigger) return;
+      menu.open = false;
+      clickedOpen = false;
+      if (restoreFocus) trigger.focus();
+    }
+
+    trigger.addEventListener('pointerenter', (event) => {
+      if (event.pointerType === 'mouse') menu.open = true;
+    });
+    menu.addEventListener('pointerleave', (event) => {
+      if (event.pointerType === 'mouse' && !clickedOpen && !menu.contains(document.activeElement)) {
+        closeMenu();
+      }
+    });
+    trigger.addEventListener('click', (event) => {
+      event.preventDefault();
+      clickedOpen = !clickedOpen;
+      menu.open = clickedOpen;
+    });
+    menu.addEventListener('focusout', (event) => {
+      if (event.relatedTarget instanceof Node && !menu.contains(event.relatedTarget)) closeMenu();
+    });
+    document.addEventListener('pointerdown', (event) => {
+      if (menu.open && !menu.contains(event.target as Node)) closeMenu();
+    });
+    document.addEventListener('keydown', (event) => {
+      if (event.key === 'Escape' && menu.open) {
+        event.preventDefault();
+        closeMenu(menu.contains(document.activeElement));
+      }
+    });
+  }
+</script>

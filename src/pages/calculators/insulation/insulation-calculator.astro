@@ -1,0 +1,740 @@
+---
+import Layout from '../../../layouts/Layout.astro';
+import LoadExample from '../../../components/LoadExample.astro';
+import { calculatorHref, calculators } from '../../../lib/calculators';
+
+const title = "Insulation Calculator for Attics & Walls | Jobsite Math";
+
+const description = "Calculate how much insulation you need. Find attic or wall square footage, estimate batt packages or blown-in bags, and price your materials from the product label.";
+---
+
+<Layout current="insulation" heading={"Insulation Calculator"} intro={"Estimate whole batt packages or blown-in bags from your measurements and product label."} {title} {description}>
+  <div class="wrap worksheet jm-worksheet" id="calculator" tabindex="-1">
+    <form id="insulation-form" class="card jm-card form-card" aria-labelledby="form-title">
+      <div class="panel-heading">
+        <div>
+          <h2 id="form-title">Estimate insulation quantities</h2>
+          <p class="muted">Use one product and one label coverage rate per estimate.</p>
+        </div>
+        <LoadExample id="load-example" disabled />
+      </div>
+
+      <label for="product">
+        Insulation type
+        <select id="product">
+          <option value="batt">Batts or rolls</option>
+          <option value="blown">Blown-in insulation</option>
+        </select>
+      </label>
+
+      <section class="form-section" aria-labelledby="areas-title">
+        <h3 id="areas-title">Areas to insulate</h3>
+        <p class="muted">Enter dimensions, known square footage, or a group of identical framing bays. Deduct openings only where they are included in the measured area.</p>
+        <div id="areas"></div>
+        <button type="button" class="button secondary" id="add-area" disabled>+ Add an area</button>
+      </section>
+
+      <fieldset id="batt-fields" class="form-section">
+        <legend>Package coverage</legend>
+        <label for="package-coverage">
+          Square feet per package or roll
+          <input id="package-coverage" type="number" inputmode="decimal" min="0.001" max="1000000" step="any" placeholder="e.g. 48" required aria-describedby="batt-help" />
+        </label>
+        <p class="hint" id="batt-help">Use the coverage of one sellable unit on the label. Check that the batt width and length work for your framing.</p>
+      </fieldset>
+
+      <fieldset id="blown-fields" class="form-section" hidden disabled>
+        <legend>Blown-in coverage chart</legend>
+        <p class="hint" id="blown-help">Enter either chart value, or both when the label lists both. Match the exact product, application, and R-value row.</p>
+        <div class="fields">
+          <label for="bag-coverage">
+            Max. sq ft per bag
+            <input id="bag-coverage" type="number" inputmode="decimal" min="0.001" max="1000000" step="any" aria-describedby="blown-help" />
+          </label>
+          <label for="bag-rate">
+            Min. bags per 1,000 sq ft
+            <input id="bag-rate" type="number" inputmode="decimal" min="0.001" max="1000000" step="any" aria-describedby="blown-help" />
+          </label>
+        </div>
+      </fieldset>
+
+      <fieldset class="form-section">
+        <legend>Allowance and material price</legend>
+        <div class="fields">
+          <label for="allowance">
+            Extra material (%)
+            <input id="allowance" type="number" inputmode="decimal" min="0" max="100" step="any" value="0" aria-describedby="allowance-help" />
+          </label>
+          <label for="unit-price">
+            Price per <span id="price-unit">package or roll</span> (USD)
+            <input id="unit-price" type="number" inputmode="decimal" min="0" max="1000000" step="0.01" placeholder="Optional" />
+          </label>
+        </div>
+        <p class="hint" id="allowance-help">The allowance increases your purchase quantity for cuts or reserve. The calculator adds it before rounding up to whole units.</p>
+      </fieldset>
+
+      <p class="error" id="form-error" role="alert" hidden></p>
+      <div class="actions">
+        <button type="submit" class="button primary" id="calculate" disabled>Calculate insulation</button>
+        <button type="reset" class="button plain" id="reset" disabled>Reset</button>
+      </div>
+      <noscript><p>Enable JavaScript to use the worksheet, or use the formulas below to calculate by hand.</p></noscript>
+    </form>
+
+    <aside class="card jm-card result-card" id="results" aria-labelledby="result-title" tabindex="-1">
+      <h2 id="result-title">Your insulation estimate</h2>
+      <p id="result-placeholder" class="muted">Calculate your estimate to see the net area, minimum quantity, and how many units to buy.</p>
+
+      <div id="result-details" hidden>
+        <div class="quantity">
+          <span>Buy</span>
+          <strong id="purchase-count"></strong>
+          <span id="purchase-unit"></span>
+        </div>
+        <dl class="totals">
+          <div><dt>Net area to insulate</dt><dd id="net-area"></dd></div>
+          <div><dt id="minimum-label">Minimum whole units</dt><dd id="minimum-count"></dd></div>
+          <div><dt>Extra material allowance</dt><dd id="extra-percent"></dd></div>
+          <div><dt>Estimated material cost</dt><dd id="estimated-cost"></dd></div>
+        </dl>
+        <p class="hint" id="coverage-basis"></p>
+        <details class="area-details" open>
+          <summary>Area breakdown</summary>
+          <ol id="area-results"></ol>
+        </details>
+        <p class="hint" id="result-note"></p>
+        <button type="button" class="button secondary" id="print-result">Print estimate</button>
+      </div>
+    </aside>
+  </div>
+
+  <div class="wrap guide">
+    <section class="card content" id="method" aria-labelledby="method-title">
+      <h2 id="method-title">How to calculate how much insulation you need</h2>
+
+      <h3>1. Measure the area you plan to insulate</h3>
+      <p>For an attic floor, multiply the length by the width of each section and add the sections together. For a rectangular wall, multiply length by height and subtract any doors, windows, or other areas where you won't install insulation.</p>
+      <p>For batts that go between studs or joists, measure the clear width and height or length of the cavities. Group together bays of the same size. When you measure clear cavities, the framing is already outside those measurements.</p>
+      <div class="formula">
+        <p><strong>Rectangle:</strong> length (ft) × width or height (ft) − deductions (sq ft)</p>
+        <p><strong>Identical bays:</strong> clear width (in) ÷ 12 × clear height or length (ft) × number of bays − total deductions (sq ft)</p>
+      </div>
+
+      <h3>2. For batts or rolls, use the coverage on the package</h3>
+      <p>Divide net square footage by the square feet in a single package or roll. Multiply by your allowance factor, then round up to a whole unit. Square footage gives you a material estimate. Check the individual pieces against your bay dimensions if you'll have many offcuts or unusually sized cavities.</p>
+      <div class="formula">
+        <p><strong>Packages to buy:</strong> round up [(net sq ft ÷ sq ft per package) × (1 + extra % ÷ 100)]</p>
+      </div>
+
+      <h3>3. For blown-in insulation, use the correct chart row</h3>
+      <p>Divide the area by the maximum square feet per bag, or multiply the area by the minimum bags per 1,000 square feet and divide by 1,000. When the chart gives both values, use the larger result since the printed figures may be rounded differently.</p>
+      <div class="formula">
+        <p><strong>Coverage method:</strong> net sq ft ÷ maximum sq ft per bag</p>
+        <p><strong>Bag-rate method:</strong> net sq ft × minimum bags per 1,000 sq ft ÷ 1,000</p>
+        <p><strong>Bags to buy:</strong> round up [the larger available result × (1 + extra % ÷ 100)]</p>
+      </div>
+      <p>Follow the same product chart for minimum installed thickness and any settled-thickness or density requirements. Run separate estimates for different R-value rows or applications. For example, a loose-fill attic and a dense-pack wall may use different coverage rates for the same product.</p>
+    </section>
+
+    <section class="card content" id="examples" aria-labelledby="examples-title">
+      <h2 id="examples-title">Worked insulation estimates</h2>
+
+      <h3>How many bags for an 800-square-foot attic?</h3>
+      <p>In the <a href="https://www.owenscorning.com/en-us/insulation/products/atticat">Owens Corning AttiCat coverage chart</a>, the standard R-60 row lists 31.8 sq ft per bag and 31.5 bags per 1,000 sq ft. At 800 sq ft, the two estimates are 25.157 and 25.2 bags. The higher figure gives a minimum of <strong>26 whole bags</strong>. With a 5% purchase reserve, 25.2 × 1.05 = 26.46, so you would <strong>buy 27 bags</strong>. Use the applicable row and any regional adjustments on your own product label.</p>
+
+      <h3>How many batt packages for 16 wall bays?</h3>
+      <p>If every bay measures 14.5 inches across and 8 feet high, the net cavity area is 16 × 14.5 ÷ 12 × 8 = 154.67 sq ft. At an example coverage of 48 sq ft per package, 154.67 ÷ 48 ≈ 3.22. Buy <strong>4 packages</strong> before any additional allowance for the cutting layout.</p>
+
+      <div class="next-tools">
+        <h3>Estimate the rest of the project</h3>
+        <p>Closing up the walls or ceiling? Estimate the finish material with the <a href={calculatorHref('drywall')}>{calculators.drywall.label}</a>.</p>
+        <p>Replacing the roof as part of the job? The <a href={calculatorHref('roofing')}>{calculators.roofing.label}</a> estimates the sloped roof surface separately from the area of the attic floor.</p>
+      </div>
+    </section>
+
+    <section class="card content" id="faq" aria-labelledby="faq-title">
+      <h2 id="faq-title">Insulation calculator questions</h2>
+      <details>
+        <summary>How many square feet does a bag of blown-in insulation cover?</summary>
+        <p>Coverage depends on the product, application, and R-value or thickness in its coverage chart. Find the maximum square feet per bag in the row that matches your project.</p>
+      </details>
+      <details>
+        <summary>Should I use attic floor area or roof area?</summary>
+        <p>Measure the surface where the insulation will go. For loose-fill over a flat attic floor, use the horizontal floor area. For a system installed along a sloped surface, measure that surface and use a product chart for that application.</p>
+      </details>
+      <details>
+        <summary>Do I subtract studs, doors, and windows?</summary>
+        <p>For cavity batts, measuring the clear bays accounts for the studs. If an opening is already excluded from your measurements, leave it out of your deductions. With a chart that already adjusts coverage for framing, use the area basis specified on that chart.</p>
+      </details>
+      <details>
+        <summary>Can I price the whole insulation job?</summary>
+        <p>Enter the price of one bag, package, or roll to estimate the cost of the units you plan to buy. Add labor, equipment, delivery, and tax separately if they apply.</p>
+      </details>
+      <details>
+        <summary>How do I estimate an attic top-up over existing insulation?</summary>
+        <p>Determine the additional insulation your project calls for, then enter the coverage from the applicable product chart. Base the estimate on the layer you're adding. If conditions vary across the attic, measure and estimate the sections separately.</p>
+      </details>
+    </section>
+
+    <section class="card content" aria-labelledby="references-title">
+      <h2 id="references-title">Manufacturer coverage references</h2>
+      <ul>
+          <li><a href="https://www.knaufnorthamerica.com/products/batts-insulation/performance-plus-ecobatt/install">Knauf EcoBatt package sizing guidance</a></li>
+        <li><a href="https://www.owenscorning.com/en-us/insulation/products/atticat">Owens Corning AttiCat fiberglass coverage chart</a></li>
+        <li><a href="https://www.greenfiber.com/uploads/documents/SANCTUARY-Attic-Card.pdf">Greenfiber Sanctuary cellulose coverage and thickness chart</a></li>
+      </ul>
+    </section>
+  </div>
+
+  <template id="area-template">
+    <fieldset class="area" data-area>
+      <legend data-area-title>Area</legend>
+      <div class="fields">
+        <label>
+          Measurement method
+          <select data-method>
+            <option value="rectangle">Rectangle dimensions</option>
+            <option value="known">Known square footage</option>
+            <option value="bays">Identical framing bays</option>
+          </select>
+        </label>
+        <label>
+          Total deductions (sq ft)
+          <input data-deduction type="number" inputmode="decimal" min="0" max="100000000" step="any" placeholder="Optional" />
+        </label>
+      </div>
+
+      <fieldset class="measurement" data-measurement="rectangle">
+        <legend class="sr-only">Rectangle measurements</legend>
+        <div class="fields">
+          <label>
+            Length (ft)
+            <input data-length type="number" inputmode="decimal" min="0.001" max="10000" step="any" required />
+          </label>
+          <label>
+            Width or height (ft)
+            <input data-width type="number" inputmode="decimal" min="0.001" max="10000" step="any" required />
+          </label>
+        </div>
+      </fieldset>
+
+      <fieldset class="measurement" data-measurement="known" hidden disabled>
+        <legend class="sr-only">Known area measurement</legend>
+        <label>
+          Area before deductions (sq ft)
+          <input data-square-feet type="number" inputmode="decimal" min="0.001" max="100000000" step="any" required />
+        </label>
+      </fieldset>
+
+      <fieldset class="measurement" data-measurement="bays" hidden disabled>
+        <legend class="sr-only">Framing bay measurements</legend>
+        <div class="fields three">
+          <label>
+            Number of bays
+            <input data-bay-count type="number" inputmode="numeric" min="1" max="100000" step="1" required />
+          </label>
+          <label>
+            Clear bay width (in)
+            <input data-bay-width type="number" inputmode="decimal" min="0.001" max="240" step="any" required />
+          </label>
+          <label>
+            Clear height or length (ft)
+            <input data-bay-height type="number" inputmode="decimal" min="0.001" max="1000" step="any" required />
+          </label>
+        </div>
+      </fieldset>
+
+      <button type="button" class="button plain remove" data-remove>Remove area</button>
+    </fieldset>
+  </template>
+</Layout>
+
+<script>
+      const form = document.querySelector<HTMLFormElement>("#insulation-form")!;
+      const product = document.querySelector<HTMLSelectElement>("#product")!;
+      const battFields = document.querySelector<HTMLFieldSetElement>("#batt-fields")!;
+      const blownFields = document.querySelector<HTMLFieldSetElement>("#blown-fields")!;
+      const areas = document.querySelector<HTMLDivElement>("#areas")!;
+      const areaTemplate = document.querySelector<HTMLTemplateElement>("#area-template")!;
+      const addButton = document.querySelector<HTMLButtonElement>("#add-area")!;
+      const exampleButton = document.querySelector<HTMLButtonElement>("#load-example")!;
+      const calculateButton = document.querySelector<HTMLButtonElement>("#calculate")!;
+      const resetButton = document.querySelector<HTMLButtonElement>("#reset")!;
+      const priceUnit = document.querySelector("#price-unit")!;
+      const formError = document.querySelector<HTMLParagraphElement>("#form-error")!;
+      const results = document.querySelector<HTMLElement>("#results")!;
+      const placeholder = document.querySelector<HTMLParagraphElement>("#result-placeholder")!;
+      const resultDetails = document.querySelector<HTMLDivElement>("#result-details")!;
+      const areaResults = document.querySelector<HTMLOListElement>("#area-results")!;
+      const printButton = document.querySelector<HTMLButtonElement>("#print-result")!;
+
+      const squareFeet = new Intl.NumberFormat("en-US", { maximumFractionDigits: 3 });
+      const wholeNumber = new Intl.NumberFormat("en-US", { maximumFractionDigits: 0 });
+      const percent = new Intl.NumberFormat("en-US", { maximumFractionDigits: 3 });
+      const dollars = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" });
+
+      function readNumber(root: ParentNode, selector: string) {
+        const input = root.querySelector<HTMLInputElement>(selector)!;
+        return input.value === "" ? undefined : input.valueAsNumber;
+      }
+
+      function setText(id: string, value: string) {
+        document.getElementById(id)!.textContent = value;
+      }
+
+      function describeArea(area: number) {
+        if (area > 0 && area < 0.001) return "< 0.001 sq ft";
+        return `${squareFeet.format(area)} sq ft`;
+      }
+
+      function roundUp(quantity: number) {
+        // Prevent floating-point noise at an exact whole-package boundary.
+        const nearest = Math.round(quantity);
+        const tolerance = quantity * Number.EPSILON * 4;
+        return nearest > 0 && Math.abs(quantity - nearest) <= tolerance
+          ? nearest
+          : Math.ceil(quantity);
+      }
+
+      function clearEstimate(message = "Calculate your estimate to see the net area, minimum quantity, and how many units to buy.") {
+        formError.hidden = true;
+        formError.textContent = "";
+        resultDetails.hidden = true;
+        placeholder.textContent = message;
+        placeholder.hidden = false;
+      }
+
+      function showError(message: string, field: HTMLElement) {
+        formError.hidden = false;
+        formError.textContent = message;
+        field.focus();
+      }
+
+      function syncProduct() {
+        const blown = product.value === "blown";
+        battFields.hidden = blown;
+        battFields.disabled = blown;
+        blownFields.hidden = !blown;
+        blownFields.disabled = !blown;
+        priceUnit.textContent = blown ? "bag" : "package or roll";
+      }
+
+      function syncArea(row: HTMLFieldSetElement) {
+        const method = row.querySelector<HTMLSelectElement>("[data-method]")!.value;
+        row.querySelectorAll<HTMLFieldSetElement>("[data-measurement]").forEach((group) => {
+          const active = group.dataset.measurement === method;
+          group.hidden = !active;
+          group.disabled = !active;
+        });
+      }
+
+      function numberAreas() {
+        const rows = areas.querySelectorAll<HTMLFieldSetElement>("[data-area]");
+        rows.forEach((row, index) => {
+          const name = `Area ${index + 1}`;
+          row.querySelector("[data-area-title]")!.textContent = name;
+          const remove = row.querySelector<HTMLButtonElement>("[data-remove]")!;
+          remove.hidden = rows.length === 1;
+          remove.setAttribute("aria-label", `Remove ${name.toLowerCase()}`);
+        });
+      }
+
+      function addArea(focus = false) {
+        const row = areaTemplate.content.firstElementChild!.cloneNode(true) as HTMLFieldSetElement;
+        const method = row.querySelector<HTMLSelectElement>("[data-method]")!;
+        method.addEventListener("change", () => syncArea(row));
+        row.querySelector<HTMLButtonElement>("[data-remove]")!.addEventListener("click", () => {
+          row.remove();
+          numberAreas();
+          clearEstimate();
+          addButton.focus();
+        });
+        areas.append(row);
+        syncArea(row);
+        numberAreas();
+        if (focus) {
+          clearEstimate();
+          method.focus();
+        }
+        return row;
+      }
+
+      function grossSquareFeet(row: HTMLFieldSetElement) {
+        const method = row.querySelector<HTMLSelectElement>("[data-method]")!.value;
+        switch (method) {
+          case "known":
+            return readNumber(row, "[data-square-feet]")!;
+          case "bays":
+            return readNumber(row, "[data-bay-width]")! / 12
+              * readNumber(row, "[data-bay-height]")!
+              * readNumber(row, "[data-bay-count]")!;
+          default:
+            return readNumber(row, "[data-length]")! * readNumber(row, "[data-width]")!;
+        }
+      }
+
+      product.addEventListener("change", syncProduct);
+      addButton.addEventListener("click", () => addArea(true));
+      exampleButton.addEventListener("click", () => {
+        areas.replaceChildren();
+        const row = addArea();
+        row.querySelector<HTMLSelectElement>("[data-method]")!.value = "known";
+        syncArea(row);
+        row.querySelector<HTMLInputElement>("[data-square-feet]")!.value = "800";
+
+        product.value = "blown";
+        syncProduct();
+        for (const [id, value] of Object.entries({
+          "package-coverage": "",
+          "bag-coverage": "31.8",
+          "bag-rate": "31.5",
+          "allowance": "5",
+          "unit-price": "",
+        })) {
+          form.querySelector<HTMLInputElement>(`#${id}`)!.value = value;
+        }
+        form.requestSubmit();
+      });
+      printButton.addEventListener("click", () => window.print());
+      form.addEventListener("input", () => clearEstimate("Calculate again to apply your changes."));
+
+      form.addEventListener("reset", () => {
+        // Wait until the browser has restored the original form values.
+        window.setTimeout(() => {
+          areas.replaceChildren();
+          addArea();
+          syncProduct();
+          clearEstimate();
+        }, 0);
+      });
+
+      form.addEventListener("submit", (event) => {
+        event.preventDefault();
+        clearEstimate();
+
+        const sections: number[] = [];
+        const rows = Array.from(areas.querySelectorAll<HTMLFieldSetElement>("[data-area]"));
+        for (const [index, row] of rows.entries()) {
+          const gross = grossSquareFeet(row);
+          const deductions = readNumber(row, "[data-deduction]") ?? 0;
+          const tolerance = gross * Number.EPSILON * 4;
+          if (deductions - gross > tolerance) {
+            showError(
+              `Area ${index + 1}: deductions exceed the measured area.`,
+              row.querySelector<HTMLElement>("[data-deduction]")!,
+            );
+            return;
+          }
+          sections.push(Math.max(0, gross - deductions));
+        }
+
+        const area = sections.reduce((total, section) => total + section, 0);
+        if (area <= 0) {
+          showError("Enter an area that is greater than zero after deductions.", rows[0].querySelector("select")!);
+          return;
+        }
+
+        const blown = product.value === "blown";
+        let rawQuantity: number;
+        let basis: string;
+
+        if (blown) {
+          const coverage = readNumber(form, "#bag-coverage");
+          const rate = readNumber(form, "#bag-rate");
+          if (coverage === undefined && rate === undefined) {
+            showError(
+              "Enter the maximum square feet per bag or the minimum bags per 1,000 square feet.",
+              document.getElementById("bag-coverage")!,
+            );
+            return;
+          }
+
+          const byCoverage = coverage === undefined ? 0 : area / coverage;
+          const byRate = rate === undefined ? 0 : area * rate / 1000;
+          rawQuantity = Math.max(byCoverage, byRate);
+
+          if (coverage !== undefined && rate !== undefined) {
+            const limiting = byCoverage >= byRate ? "Coverage per bag" : "Bags per 1,000 sq ft";
+            basis = `Compared ${squareFeet.format(coverage)} sq ft per bag with ${squareFeet.format(rate)} bags per 1,000 sq ft. ${limiting} sets the minimum.`;
+          } else if (coverage !== undefined) {
+            basis = `Based on a maximum coverage of ${squareFeet.format(coverage)} sq ft per bag.`;
+          } else {
+            basis = `Based on a minimum of ${squareFeet.format(rate!)} bags per 1,000 sq ft.`;
+          }
+        } else {
+          const coverage = readNumber(form, "#package-coverage")!;
+          rawQuantity = area / coverage;
+          basis = `Based on ${squareFeet.format(coverage)} sq ft per package or roll.`;
+        }
+
+        const allowance = readNumber(form, "#allowance") ?? 0;
+        const price = readNumber(form, "#unit-price");
+        const minimum = roundUp(rawQuantity);
+        const purchase = roundUp(rawQuantity * (1 + allowance / 100));
+        const totalCents = price === undefined ? undefined : purchase * Math.round(price * 100);
+
+        setText("purchase-count", wholeNumber.format(purchase));
+        setText("purchase-unit", blown
+          ? (purchase === 1 ? "bag" : "bags")
+          : (purchase === 1 ? "package or roll" : "packages or rolls"));
+        setText("net-area", describeArea(area));
+        setText("minimum-label", blown ? "Minimum whole bags" : "Minimum whole packages or rolls");
+        setText("minimum-count", wholeNumber.format(minimum));
+        setText("extra-percent", `${percent.format(allowance)}%`);
+        setText("estimated-cost", totalCents === undefined
+          ? "Price optional"
+          : Number.isSafeInteger(totalCents) ? dollars.format(totalCents / 100) : "Exceeds estimate range");
+        setText("coverage-basis", basis);
+        setText("result-note", blown
+          ? "Check the chart’s minimum installation thickness and any settled thickness or density requirements."
+          : "Verify piece sizes and account for cuts that you cannot reuse.");
+
+        const items = sections.map((section, index) => {
+          const item = document.createElement("li");
+          item.textContent = `Area ${index + 1}: ${describeArea(section)}`;
+          return item;
+        });
+        areaResults.replaceChildren(...items);
+        placeholder.hidden = true;
+        resultDetails.hidden = false;
+        results.focus();
+      });
+
+      addArea();
+      syncProduct();
+      addButton.disabled = false;
+      calculateButton.disabled = false;
+      resetButton.disabled = false;
+      exampleButton.disabled = false;
+    </script>
+
+    <style>
+      :global(*) { box-sizing: border-box; }
+
+      :global(html) {
+        color-scheme: light;
+        background: #f6f5ef;
+        scroll-padding-top: 1rem;
+      }
+
+      :global(body) {
+        margin: 0;
+        color: #202c24;
+        font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+        line-height: 1.6;
+      }
+
+      :global([hidden]) { display: none !important; }
+
+      a { color: #28533a; text-underline-offset: 0.19em; }
+
+      :global(:focus-visible) {
+        outline: 3px solid #9d5515;
+        outline-offset: 3px;
+      }
+
+      .wrap { width: min(100% - 2rem, 72rem); margin-inline: auto; }
+
+      .worksheet {
+        display: grid;
+        grid-template-columns: minmax(0, 1.52fr) minmax(0, 1fr);
+        align-items: start;
+        gap: 1.25rem;
+        margin-block: 1.4rem;
+      }
+
+      .card {
+        min-width: 0;
+        padding: clamp(1rem, 3vw, 1.65rem);
+        border: 1px solid #dce1d8;
+        border-radius: 1rem;
+        background: #fff;
+        box-shadow: 0 0.35rem 1.1rem #1c2b2309;
+      }
+
+      h2, h3, legend {
+        color: inherit;
+        font-weight: 800;
+        line-height: 1.25;
+      }
+
+      h2 { margin: 0 0 0.7rem; font-size: clamp(1.32rem, 3vw, 1.65rem); }
+      h3 { margin: 0 0 0.4rem; font-size: 1.12rem; }
+      p { margin: 0 0 0.85rem; }
+      .muted, .hint { color: #48564c; }
+      .hint { font-size: 0.91rem; }
+      fieldset { border: 0; min-width: 0; padding: 0; margin: 0; }
+
+      .form-section {
+        margin-top: 1.3rem;
+        padding-top: 0.85rem;
+        border-top: 1px solid #dce1d8;
+      }
+
+      fieldset.form-section { border: 0; padding-top: 0.5rem; }
+      .form-section legend { font-size: 1.12rem; }
+
+      .fields {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 0.7rem;
+      }
+
+      .fields.three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+
+      label { display: block; font-size: 0.92rem; font-weight: 700; }
+
+      input, select {
+        display: block;
+        width: 100%;
+        min-width: 0;
+        min-height: 2.75rem;
+        margin-top: 0.3rem;
+        padding: 0.5rem 0.6rem;
+        border: 1px solid #8a988d;
+        border-radius: 0.55rem;
+        color: inherit;
+        background: #fff;
+        font: inherit;
+        font-size: 1rem;
+        font-weight: 500;
+      }
+
+      .fields + .hint, label + .hint { margin-top: 0.55rem; }
+      #areas { display: grid; gap: 0.85rem; margin-bottom: 0.75rem; }
+
+      .area {
+        padding: 0.8rem 0.85rem;
+        border: 1px solid #dce1d8;
+        border-radius: 0.75rem;
+        background: #f6f7f3;
+      }
+
+      .area > legend { padding-inline: 0.4rem; }
+      .measurement { margin-top: 0.7rem; }
+
+      .button {
+        min-height: 2.75rem;
+        padding: 0.52rem 0.92rem;
+        border: 1px solid transparent;
+        border-radius: 0.55rem;
+        font: inherit;
+        font-weight: 750;
+        cursor: pointer;
+      }
+
+      .button:disabled { opacity: 0.55; cursor: default; }
+      .primary { background: #1c2b23; color: #fff; }
+      .primary:hover:not(:disabled) { background: #2d4938; }
+      .secondary { border-color: #aebcaf; background: #f6f7f3; color: #24442f; }
+      .secondary:hover:not(:disabled), .plain:hover:not(:disabled) { background: #e8eee7; }
+      .plain { color: #274b34; background: transparent; }
+      .remove { margin-top: 0.35rem; padding-inline: 0.4rem; font-size: 0.9rem; }
+
+      .actions { display: flex; flex-wrap: wrap; gap: 0.6rem; margin-top: 1rem; }
+
+      .error {
+        margin: 1rem 0 0;
+        padding: 0.65rem 0.8rem;
+        border-left: 3px solid #a22d23;
+        background: #fceeea;
+        color: #7c261d;
+      }
+
+      .result-card { border-top: 0.24rem solid #f0b366; }
+
+      .quantity {
+        display: flex;
+        flex-direction: column;
+        padding: 0.9rem 1rem;
+        border-radius: 0.65rem;
+        background: #f0b366;
+        overflow-wrap: anywhere;
+      }
+
+      .quantity strong {
+        display: block;
+        padding-block: 0.15rem;
+        font-size: clamp(2.1rem, 5vw, 3rem);
+        letter-spacing: -0.045em;
+        line-height: 1.1;
+      }
+
+      .quantity span { font-weight: 750; }
+      .totals { margin: 0.75rem 0; }
+
+      .totals > div {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) minmax(0, 0.9fr);
+        gap: 0.45rem;
+        border-bottom: 1px solid #e1e6df;
+        padding-block: 0.55rem;
+      }
+
+      .totals dd {
+        margin: 0;
+        text-align: right;
+        font-weight: 750;
+        overflow-wrap: anywhere;
+      }
+
+      .area-details { margin-bottom: 0.7rem; }
+      .area-details ol { margin: 0.35rem 0 0; padding-left: 1.4rem; }
+      .guide { display: grid; gap: 1rem; margin-block: 0 2.5rem; }
+      .content h3 { margin-top: 1.2rem; }
+      .content > :last-child { margin-bottom: 0; }
+
+      .formula, .next-tools {
+        padding: 0.75rem 0.95rem;
+        margin-bottom: 0.9rem;
+        border-left: 3px solid #bf7633;
+        border-radius: 0 0.5rem 0.5rem 0;
+        background: #f6f5ef;
+      }
+
+      .formula p { margin: 0.25rem 0; }
+      .next-tools h3 { margin-top: 0; }
+      .next-tools p:last-child { margin-bottom: 0; }
+
+      .content details {
+        border-top: 1px solid #dce1d8;
+        padding: 0.65rem 0;
+      }
+
+      .content details p { margin: 0.45rem 0 0; }
+      summary { cursor: pointer; font-weight: 750; }
+
+      .sr-only {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        padding: 0;
+        margin: -1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+        white-space: nowrap;
+      }
+
+      @media (min-width: 52rem) {
+        .result-card { position: sticky; top: 1rem; }
+      }
+
+      @media (max-width: 51.99rem) {
+        .worksheet { grid-template-columns: minmax(0, 1fr); }
+      }
+
+      @media (max-width: 32rem) {
+        .fields, .fields.three { grid-template-columns: minmax(0, 1fr); }
+      }
+
+      @media print {
+        :global(html), :global(body) { background: #fff; }
+        .site-header, .jm-breadcrumb, .site-footer, .form-card, .guide, .skip, #print-result {
+          display: none !important;
+        }
+        .wrap { width: 100%; }
+        .worksheet { display: block; margin-block: 0.5rem; }
+        .result-card { position: static; box-shadow: none; }
+        .quantity { border: 1px solid #777; background: #fff; }
+      }
+    </style>

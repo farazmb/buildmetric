@@ -1,0 +1,39 @@
+---
+import Layout from '../../layouts/Layout.astro';
+import { calculatorGroups, categorySections } from '../../lib/calculators';
+---
+<Layout
+  current="directory"
+  title="Construction & Material Calculators | Jobsite Math"
+  description="Find calculators for concrete, gravel, roofing, tile, and more. Estimate material quantities and costs from your own measurements and supplier figures."
+  heading="Construction calculators"
+  intro="Choose a tool for your project. Estimate materials, calculate whole purchase quantities, and compare prices using your own measurements and supplier figures."
+>
+  <div class="jm-wrap jm-directory">
+    <nav class="jm-directory-nav" aria-labelledby="directory-categories">
+      <h2 id="directory-categories">Project categories</h2>
+      <ul>
+        {[...calculatorGroups.keys()].map((category) => (
+          <li><a href={'#' + categorySections[category]}>{category}</a></li>
+        ))}
+      </ul>
+    </nav>
+    <div class="jm-directory-sections">
+      {[...calculatorGroups].map(([category, tools]) => (
+        <section id={categorySections[category]} aria-labelledby={categorySections[category] + '-title'}>
+          <h2 id={categorySections[category] + '-title'}>{category}</h2>
+          <ul class="jm-tool-list">
+            {tools.map(({ href, label, summary }) => (
+              <li>
+                <a class="jm-tool" {href}>
+                  <span class="jm-tool-title">{label}<span aria-hidden="true">→</span></span>
+                  <span class="jm-tool-summary">{summary}</span>
+                </a>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ))}
+    </div>
+  </div>
+</Layout>

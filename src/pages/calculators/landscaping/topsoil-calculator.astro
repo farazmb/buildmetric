@@ -1,0 +1,785 @@
+---
+import Layout from '../../../layouts/Layout.astro';
+import LoadExample from '../../../components/LoadExample.astro';
+import { calculatorHref } from '../../../lib/calculators';
+
+const title = 'Topsoil Calculator: Cubic Yards, Bags & Cost | Jobsite Math';
+
+const description =
+  'Calculate how much topsoil you need for lawns, garden beds, and raised beds. Subtract existing soil, estimate cubic yards and bags, and compare bulk and bagged costs.';
+
+const depths = [1, 2, 3, 4, 6, 12];
+---
+
+<Layout current="topsoil" heading={"Topsoil calculator"} intro={"Find how many cubic yards or bags you need to fill a raised bed, top up a garden, or spread soil over a lawn."} {title} {description}>
+  <section class="wrap calculator jm-worksheet" id="calculator" tabindex="-1" aria-labelledby="calculator-title">
+    <form id="soil-form" class="panel jm-card" novalidate>
+      <div class="panel-heading">
+        <div>
+          <h2 id="calculator-title">Measure the areas you’re filling</h2>
+          <p>Group identical beds on one row. Add separate rows for areas with different depths.</p>
+        </div>
+        <LoadExample id="example" />
+      </div>
+
+      <div id="zones"></div>
+
+      <button class="secondary" id="add-zone" type="button">
+        <span aria-hidden="true">+</span> Add area
+      </button>
+
+      <p class="hint" id="depth-help">For a raised bed, use inside dimensions and measure both depths from the same base. If you already know how much deeper to fill, use that as the target and leave existing depth at zero.</p>
+
+      <fieldset class="form-section">
+        <legend>Loose soil to order</legend>
+        <div class="fields">
+          <label>
+            Expected volume lost to settling (%)
+            <input name="settling" type="number" min="0" step="any" value="0" aria-describedby="settling-help" />
+          </label>
+          <label>
+            Loose bulk density (lb/ft³)
+            <input name="density" type="number" min="0" step="any" placeholder="Optional" aria-describedby="density-help" />
+          </label>
+        </div>
+        <p class="hint" id="settling-help">Leave this at 0 unless you have an estimate for your soil mix. A 10% volume loss means 90% of the loose soil volume remains after settling.</p>
+        <p class="hint" id="density-help">Use your supplier’s loose bulk density to estimate weight. The same volume can weigh differently depending on the mix and moisture.</p>
+      </fieldset>
+
+      <details class="options" id="buying-options">
+        <summary>Compare bulk and bagged topsoil</summary>
+        <p class="hint">Enter the bag size from the label and the bulk supplier’s order increment. Add prices to compare the quantities you would actually buy.</p>
+
+        <div class="quote-grid">
+          <fieldset class="quote">
+            <legend>Bulk order</legend>
+            <div class="fields">
+              <label>
+                Order increment (yd³)
+                <input name="increment" type="number" min="0" step="any" placeholder="e.g. 0.5" />
+              </label>
+              <label>
+                Bulk price ($ per yd³)
+                <input name="bulk-price" type="number" min="0" step="any" placeholder="Optional" />
+              </label>
+              <label>
+                Bulk delivery or pickup fee ($)
+                <input name="bulk-fee" type="number" min="0" step="any" value="0" />
+              </label>
+            </div>
+            <p class="hint">Leave the increment blank for an unrounded bulk estimate. Confirm any minimum order with your supplier.</p>
+          </fieldset>
+
+          <fieldset class="quote">
+            <legend>Bagged order</legend>
+            <div class="fields">
+              <label>
+                Bag volume (ft³ per bag)
+                <input name="bag-volume" type="number" min="0" step="any" placeholder="e.g. 2" />
+              </label>
+              <label>
+                Price per bag ($)
+                <input name="bag-price" type="number" min="0" step="any" placeholder="Optional" />
+              </label>
+              <label>
+                Bag delivery or pickup fee ($)
+                <input name="bag-fee" type="number" min="0" step="any" value="0" />
+              </label>
+            </div>
+            <p class="hint">Use the labeled bag volume. A bag’s weight in pounds cannot be used as its volume.</p>
+          </fieldset>
+        </div>
+
+        <p class="hint">Compare equivalent soil mixes. The totals use the fees you enter and exclude tax.</p>
+      </details>
+
+      <div class="actions">
+        <button class="primary" type="submit">Calculate topsoil</button>
+        <button class="text-button" type="reset">Reset</button>
+      </div>
+
+      <p class="errors" id="errors" role="alert" hidden></p>
+      <noscript><p>Enable JavaScript to run the calculator. The formula, coverage table, and worked example are below.</p></noscript>
+    </form>
+
+    <aside class="panel jm-card result-panel" aria-labelledby="result-title">
+      <h2 id="result-title" tabindex="-1">Your topsoil estimate</h2>
+      <p class="hint" id="empty">Enter your area and depth to find your soil volume.</p>
+
+      <div id="result" hidden>
+        <div class="headline">
+          <strong id="loose-yards"></strong>
+          <span>yd³ of loose soil needed</span>
+        </div>
+
+        <dl class="result-list">
+          <div><dt>Total measured area</dt><dd id="total-area"></dd></div>
+          <div><dt>Finished fill needed</dt><dd id="finished"></dd></div>
+          <div><dt>Loose volume needed</dt><dd id="loose-feet"></dd></div>
+          <div><dt>Settling assumption</dt><dd id="settling-result"></dd></div>
+          <div id="weight-row" hidden><dt>Estimated loose soil weight</dt><dd id="weight"></dd></div>
+        </dl>
+
+        <section class="purchase" id="purchase" aria-labelledby="purchase-title" hidden>
+          <h3 id="purchase-title">What to buy</h3>
+          <dl class="result-list" id="orders"></dl>
+          <p class="comparison" id="comparison" hidden></p>
+        </section>
+
+        <div class="actions result-actions">
+          <a class="secondary" href="#area-breakdown">View area breakdown</a>
+          <button class="secondary" id="print" type="button">Print estimate</button>
+        </div>
+      </div>
+
+      <p class="hint privacy">Your measurements and prices stay in this browser.</p>
+    </aside>
+
+    <section class="panel breakdown" id="area-breakdown" aria-labelledby="breakdown-title" hidden>
+      <h2 id="breakdown-title">Soil needed by area</h2>
+
+      <div class="table-scroll" role="region" tabindex="0" aria-label="Topsoil volume by area">
+        <table>
+          <caption>Fill volume after deducting existing soil, before settling.</caption>
+          <thead>
+            <tr>
+              <th scope="col">Area</th>
+              <th scope="col">Quantity</th>
+              <th scope="col">Total footprint</th>
+              <th scope="col">Target depth</th>
+              <th scope="col">Existing depth</th>
+              <th scope="col">Depth to add</th>
+              <th scope="col">Finished fill</th>
+            </tr>
+          </thead>
+          <tbody id="breakdown-rows"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <p class="sr-only" id="status" role="status"></p>
+  </section>
+
+  <section class="wrap guide" id="coverage" aria-labelledby="coverage-title">
+    <div>
+      <h2 id="coverage-title">How much topsoil do I need?</h2>
+      <p>For a uniform layer, multiply the area in square feet by the depth to add in inches, then divide by <strong>324</strong> to get cubic yards. The divisor combines 12 inches per foot and 27 cubic feet per cubic yard.</p>
+
+      <ol>
+        <li><strong>Find the footprint.</strong> Multiply length by width for a rectangle. For a circle, use π × radius². Break irregular areas into smaller shapes that do not overlap.</li>
+        <li><strong>Find the depth still needed.</strong> Subtract existing soil depth from the finished target depth in each area. An area already at or above its target requires zero new soil.</li>
+        <li><strong>Adjust for settling if you know the loss.</strong> Divide the finished fill volume by the fraction of loose volume expected to remain. A finished volume of 45 ft³ and a 10% loss require 45 ÷ 0.90 = 50 ft³ of loose soil.</li>
+        <li><strong>Round the purchase.</strong> Round bags up to whole bags. Round bulk volume up only if your supplier specifies an order increment.</li>
+      </ol>
+
+      <h3 class="subheading">How much area does one cubic yard of topsoil cover?</h3>
+      <div class="table-scroll" role="region" tabindex="0" aria-label="Topsoil coverage by depth">
+        <table>
+          <caption>Coverage from 1 cubic yard at an even depth, before settling.</caption>
+          <thead>
+            <tr><th scope="col">Depth</th><th scope="col">Area covered</th></tr>
+          </thead>
+          <tbody>
+            {depths.map((depth) => (
+              <tr>
+                <th scope="row">{depth} {depth === 1 ? 'inch' : 'inches'}</th>
+                <td>{324 / depth} ft²</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+
+      <p class="source-note">
+        Sources include the
+        <a href="https://www.uaf.edu/ces/publications/database/gardening/establishing-lawn-southeast-alaska.php">University of Alaska Cooperative Extension’s topsoil formula</a>
+        and
+        <a href="https://yardandgarden.extension.iastate.edu/faq/how-do-i-determine-amount-soil-needed-fill-container-or-raised-bed">Iowa State Extension’s raised bed soil volume guide</a>.
+      </p>
+    </div>
+
+    <aside class="example-card">
+      <h3>Worked example: two raised beds and a lawn patch</h3>
+      <p>Two 8 × 4 ft beds need 6 inches more soil each. Together they need <strong>32 ft³</strong>. A 156 ft² lawn patch needing 1 inch adds <strong>13 ft³</strong>.</p>
+      <p>The combined finished fill is <strong>45 ft³</strong>. With an illustrative 10% volume loss, the loose requirement is <strong>50 ft³</strong>, or about <strong>1.852 yd³</strong>.</p>
+      <p>Buy <strong>25 bags</strong> at 2 ft³ each, or <strong>2 yd³</strong> if bulk is sold in half-yard increments. Compare both options using your own prices.</p>
+      <a href="#calculator">Open the topsoil calculator</a>
+    </aside>
+  </section>
+
+  <section class="wrap faq" id="faq" aria-labelledby="faq-title">
+    <h2 id="faq-title">Topsoil calculator FAQs</h2>
+
+    <details>
+      <summary>How many 2-cubic-foot bags make one yard of topsoil?</summary>
+      <p>One cubic yard is 27 cubic feet. Divide 27 by 2 to get 13.5 bags, so buy 14 whole bags to meet or exceed one cubic yard.</p>
+    </details>
+
+    <details>
+      <summary>How many cubic yards cover 1,000 square feet at 3 inches deep?</summary>
+      <p>Multiply 1,000 by 3 and divide by 324. The result is about 9.26 cubic yards before any settling adjustment or purchase rounding.</p>
+    </details>
+
+    <details>
+      <summary>How do I calculate soil for a raised bed that is partly full?</summary>
+      <p>Measure the inside length and width and the distance from the current soil surface to your desired fill level. An 8 × 4 ft bed needing another 6 inches takes 16 ft³ before settling.</p>
+    </details>
+
+    <details>
+      <summary>How much does one cubic yard of topsoil weigh?</summary>
+      <p>Multiply the loose bulk density in pounds per cubic foot by 27. For example, a supplier density of 75 lb/ft³ gives 2,025 lb per cubic yard. Use the quoted density for your product and moisture condition.</p>
+    </details>
+
+    <details>
+      <summary>Can I use this to calculate a raised bed soil mix?</summary>
+      <p>Yes. The volume math also works for a raised bed mix. Enter the dimensions and use the bag volume, bulk price, and density for that mix when you compare purchase options.</p>
+    </details>
+  </section>
+
+  <section class="wrap related" aria-labelledby="related-title">
+    <h2 id="related-title">Estimating a gravel path too?</h2>
+    <p>Use the <a href={calculatorHref('gravel')}>gravel calculator</a> for aggregate volume, weight, and delivered quotes.</p>
+  </section>
+
+  <template id="zone-template">
+    <fieldset class="zone">
+      <legend></legend>
+
+      <div class="fields">
+        <label>
+          Area name
+          <input name="label" type="text" maxlength="80" placeholder="e.g. Raised beds" />
+        </label>
+        <label>
+          Measurement type
+          <select name="shape">
+            <option value="rectangle">Rectangle</option>
+            <option value="circle">Circle</option>
+            <option value="known">Known area</option>
+          </select>
+        </label>
+        <label data-shape="rectangle">
+          Length (ft)
+          <input name="length" type="number" min="0" step="any" />
+        </label>
+        <label data-shape="rectangle">
+          Width (ft)
+          <input name="width" type="number" min="0" step="any" />
+        </label>
+        <label data-shape="circle" hidden>
+          Diameter (ft)
+          <input name="diameter" type="number" min="0" step="any" disabled />
+        </label>
+        <label data-shape="known" hidden>
+          Known area (ft²)
+          <input name="area" type="number" min="0" step="any" disabled />
+        </label>
+        <label>
+          Target soil depth (in)
+          <input name="target" type="number" min="0" step="any" aria-describedby="depth-help" />
+        </label>
+        <label>
+          Existing soil depth (in)
+          <input name="existing" type="number" min="0" step="any" value="0" aria-describedby="depth-help" />
+        </label>
+        <label>
+          Number of identical areas
+          <input name="count" type="number" min="1" step="1" value="1" />
+        </label>
+      </div>
+
+      <button class="text-button remove-zone" type="button">Remove area</button>
+    </fieldset>
+  </template>
+</Layout>
+
+<script>
+  type Area = {
+    label: string;
+    count: number;
+    footprint: number;
+    target: number;
+    existing: number;
+    addedDepth: number;
+    volume: number;
+  };
+
+  const byId = (id: string) => document.getElementById(id)!;
+  const form = document.querySelector<HTMLFormElement>('#soil-form')!;
+  const template = document.querySelector<HTMLTemplateElement>('#zone-template')!;
+  const add = document.querySelector<HTMLButtonElement>('#add-zone')!;
+  const options = document.querySelector<HTMLDetailsElement>('#buying-options')!;
+  const zones = byId('zones');
+  const result = byId('result');
+  const breakdown = byId('area-breakdown');
+  const empty = byId('empty');
+  const errors = byId('errors');
+  const initialMessage = empty.textContent ?? '';
+
+  const decimal = new Intl.NumberFormat('en-US', { maximumFractionDigits: 3 });
+  const integer = new Intl.NumberFormat('en-US', { maximumFractionDigits: 0 });
+  const money = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' });
+
+  const field = (parent: ParentNode, name: string) =>
+    parent.querySelector<HTMLInputElement>(`input[name="${name}"]`)!;
+
+  const select = (parent: ParentNode, name: string) =>
+    parent.querySelector<HTMLSelectElement>(`select[name="${name}"]`)!;
+
+  function text(id: string, value: string) {
+    byId(id).textContent = value;
+  }
+
+  function format(value: number) {
+    return value > 0 && value < 0.0005 ? '<0.001' : decimal.format(value);
+  }
+
+  function read(
+    input: HTMLInputElement,
+    label: string,
+    { allowZero = false, optional = false, whole = false } = {},
+  ): number | undefined {
+    if (optional && input.value === '' && !input.validity.badInput) return undefined;
+
+    const value = input.valueAsNumber;
+    const validRange = allowZero ? value >= 0 : value > 0;
+    if (!Number.isFinite(value) || !validRange || (whole && !Number.isSafeInteger(value))) {
+      const disclosure = input.closest('details');
+      if (disclosure) disclosure.open = true;
+      input.focus();
+      const requirement = whole ? 'a positive whole number'
+        : allowZero ? 'zero or a positive number' : 'a positive number';
+      throw new Error(`Enter ${requirement} for ${label}.`);
+    }
+
+    return value;
+  }
+
+  function invalidate() {
+    if (!result.hidden) empty.textContent = 'Inputs changed. Calculate again to update the estimate.';
+    result.hidden = breakdown.hidden = errors.hidden = true;
+    empty.hidden = false;
+    text('status', '');
+  }
+
+  function syncShape(row: HTMLFieldSetElement) {
+    const shape = select(row, 'shape').value;
+    row.querySelectorAll<HTMLElement>('[data-shape]').forEach((label) => {
+      const visible = label.dataset.shape === shape;
+      label.hidden = !visible;
+      label.querySelector('input')!.disabled = !visible;
+    });
+  }
+
+  function labelZones() {
+    const rows = [...zones.querySelectorAll<HTMLFieldSetElement>('.zone')];
+    rows.forEach((row, index) => {
+      row.querySelector('legend')!.textContent = `Area ${index + 1}`;
+      const remove = row.querySelector<HTMLButtonElement>('.remove-zone')!;
+      remove.hidden = rows.length === 1;
+      remove.setAttribute('aria-label', `Remove area ${index + 1}`);
+    });
+  }
+
+  function addZone(focus = false) {
+    const row = template.content.firstElementChild!.cloneNode(true) as HTMLFieldSetElement;
+    select(row, 'shape').addEventListener('change', () => syncShape(row));
+    row.querySelector('.remove-zone')!.addEventListener('click', () => {
+      row.remove();
+      labelZones();
+      invalidate();
+      add.focus();
+    });
+    zones.append(row);
+    labelZones();
+    if (focus) field(row, 'label').focus();
+    return row;
+  }
+
+  function measure(row: HTMLFieldSetElement, index: number): Area {
+    const fallback = `Area ${index + 1}`;
+    const label = field(row, 'label').value.trim() || fallback;
+    const positive = (name: string, subject: string) =>
+      read(field(row, name), `${label}: ${subject}`)!;
+
+    const count = read(field(row, 'count'), `${label}: number of identical areas`, { whole: true })!;
+    const target = positive('target', 'target soil depth');
+    const existing = read(field(row, 'existing'), `${label}: existing soil depth`, { allowZero: true })!;
+    let singleArea: number;
+
+    switch (select(row, 'shape').value) {
+      case 'circle':
+        singleArea = Math.PI * (positive('diameter', 'diameter') / 2) ** 2;
+        break;
+      case 'known':
+        singleArea = positive('area', 'known area');
+        break;
+      default:
+        singleArea = positive('length', 'length') * positive('width', 'width');
+    }
+
+    const footprint = singleArea * count;
+    const addedDepth = Math.max(0, target - existing);
+    const volume = footprint * (addedDepth / 12);
+
+    if (!Number.isFinite(footprint) || footprint <= 0 || !Number.isFinite(volume)) {
+      throw new Error(`${label} is outside the calculator’s measurement range.`);
+    }
+
+    return { label, count, footprint, target, existing, addedDepth, volume };
+  }
+
+  function roundUnitsUp(value: number) {
+    const nearest = Math.round(value);
+    const tolerance = 4 * Number.EPSILON * Math.abs(value);
+    const units = nearest >= 1 && Math.abs(nearest - value) <= tolerance
+      ? nearest : Math.ceil(value);
+    if (!Number.isSafeInteger(units)) throw new Error('Check the supplier’s order increment or bag size.');
+    return units;
+  }
+
+  function getPurchase(looseFeet: number, looseYards: number) {
+    const nonnegative = (name: string, label: string, optional = false) =>
+      read(field(form, name), label, { allowZero: true, optional });
+
+    const increment = read(field(form, 'increment'), 'bulk order increment', { optional: true });
+    const bulkPrice = nonnegative('bulk-price', 'bulk price', true);
+    const bulkFee = nonnegative('bulk-fee', 'bulk delivery or pickup fee')!;
+    const bagVolume = read(field(form, 'bag-volume'), 'volume per bag', { optional: true });
+    const bagPrice = nonnegative('bag-price', 'price per bag', true);
+    const bagFee = nonnegative('bag-fee', 'bag delivery or pickup fee')!;
+
+    if (bagPrice !== undefined && bagVolume === undefined) {
+      options.open = true;
+      field(form, 'bag-volume').focus();
+      throw new Error('Enter the volume per bag to calculate the bagged price.');
+    }
+
+    const bulkYards = increment === undefined
+      ? looseYards : roundUnitsUp(looseYards / increment) * increment;
+
+    const bagCount = bagVolume === undefined ? undefined : roundUnitsUp(looseFeet / bagVolume);
+    const baggedFeet = bagCount === undefined || bagVolume === undefined ? undefined : bagCount * bagVolume;
+
+    const bulkCost = bulkPrice === undefined ? undefined
+      : looseFeet === 0 ? 0 : bulkYards * bulkPrice + bulkFee;
+
+    const bagCost = bagPrice === undefined || bagCount === undefined ? undefined
+      : looseFeet === 0 ? 0 : bagCount * bagPrice + bagFee;
+
+    for (const amount of [bulkYards, baggedFeet, bulkCost, bagCost]) {
+      if (amount !== undefined && !Number.isFinite(amount)) {
+        throw new Error('Check the bag size, bulk increment, and prices.');
+      }
+    }
+
+    return { increment, bulkYards, bulkCost, bagCount, baggedFeet, bagCost };
+  }
+
+  function writeOrders(looseFeet: number, order: ReturnType<typeof getPurchase>) {
+    const entries: [string, string][] = [];
+    const extraBulk = Math.max(0, order.bulkYards - looseFeet / 27);
+    const bulkLabel = order.increment === undefined ? 'Bulk quantity before supplier rounding' : 'Bulk quantity to buy';
+
+    let bulkValue = `${format(order.bulkYards)} yd³`;
+    if (order.increment !== undefined && looseFeet > 0) {
+      bulkValue += ` · ${format(extraBulk)} yd³ above target`;
+    }
+    entries.push([bulkLabel, bulkValue]);
+
+    if (order.bagCount !== undefined && order.baggedFeet !== undefined) {
+      const extra = Math.max(0, order.baggedFeet - looseFeet);
+      const label = order.bagCount === 1 ? 'bag' : 'bags';
+      entries.push([
+        'Whole bags to buy',
+        `${integer.format(order.bagCount)} ${label} · ${format(order.baggedFeet)} ft³ purchased · ${format(extra)} ft³ above target`,
+      ]);
+    }
+
+    if (order.bulkCost !== undefined) entries.push(['Estimated bulk total', money.format(order.bulkCost)]);
+    if (order.bagCost !== undefined) entries.push(['Estimated bagged total', money.format(order.bagCost)]);
+
+    const rows = entries.map(([label, value]) => {
+      const row = document.createElement('div');
+      const term = document.createElement('dt');
+      const detail = document.createElement('dd');
+      term.textContent = label;
+      detail.textContent = value;
+      row.append(term, detail);
+      return row;
+    });
+
+    byId('orders').replaceChildren(...rows);
+    byId('purchase').hidden = false;
+
+    let comparison = '';
+    if (looseFeet === 0) {
+      comparison = 'No new soil is needed at the entered depths.';
+    } else if (order.bulkCost !== undefined && order.bagCost !== undefined) {
+      const delta = order.bulkCost - order.bagCost;
+      comparison = Math.abs(delta) < 0.005
+        ? 'The two estimates are within a cent.'
+        : `${delta < 0 ? 'Bulk' : 'Bagged'} is ${money.format(Math.abs(delta))} lower using these quantities and fees.`;
+    }
+
+    byId('comparison').hidden = comparison === '';
+    text('comparison', comparison);
+  }
+
+  function writeBreakdown(areas: Area[]) {
+    const fragment = document.createDocumentFragment();
+
+    for (const item of areas) {
+      const row = document.createElement('tr');
+      const values = [
+        item.label,
+        integer.format(item.count),
+        `${format(item.footprint)} ft²`,
+        `${format(item.target)} in`,
+        `${format(item.existing)} in`,
+        `${format(item.addedDepth)} in`,
+        `${format(item.volume)} ft³`,
+      ];
+
+      values.forEach((value, index) => {
+        const cell = document.createElement(index === 0 ? 'th' : 'td');
+        if (index === 0) cell.setAttribute('scope', 'row');
+        cell.textContent = value;
+        row.append(cell);
+      });
+
+      fragment.append(row);
+    }
+
+    byId('breakdown-rows').replaceChildren(fragment);
+  }
+
+  function calculate() {
+    invalidate();
+
+    try {
+      const areas = [...zones.querySelectorAll<HTMLFieldSetElement>('.zone')].map(measure);
+      const footprint = areas.reduce((sum, item) => sum + item.footprint, 0);
+      const finished = areas.reduce((sum, item) => sum + item.volume, 0);
+      const settling = read(field(form, 'settling'), 'volume lost to settling', { allowZero: true })!;
+      const density = read(field(form, 'density'), 'loose bulk density', { optional: true });
+
+      if (settling >= 100) {
+        field(form, 'settling').focus();
+        throw new Error('Volume lost to settling must be below 100%.');
+      }
+
+      const looseFeet = finished / (1 - settling / 100);
+      const looseYards = looseFeet / 27;
+      const weight = density === undefined ? undefined : looseFeet * density;
+
+      if (!Number.isFinite(footprint) || !Number.isFinite(looseFeet) ||
+        (weight !== undefined && !Number.isFinite(weight))) {
+        throw new Error('Check the area dimensions, settling percentage, and bulk density.');
+      }
+
+      const order = getPurchase(looseFeet, looseYards);
+      text('loose-yards', format(looseYards));
+      text('total-area', `${format(footprint)} ft²`);
+      text('finished', `${format(finished)} ft³ · ${format(finished / 27)} yd³`);
+      text('loose-feet', `${format(looseFeet)} ft³`);
+      text('settling-result', `${format(settling)}% volume loss`);
+      byId('weight-row').hidden = weight === undefined;
+
+      if (weight !== undefined) {
+        text('weight', `${format(weight)} lb · ${format(weight / 2_000)} US short tons`);
+      }
+
+      writeOrders(looseFeet, order);
+      writeBreakdown(areas);
+      empty.hidden = true;
+      result.hidden = breakdown.hidden = false;
+      text('status', `Estimate ready. ${format(looseYards)} cubic yards of loose soil needed.`);
+
+      const heading = byId('result-title');
+      if (heading.getBoundingClientRect().bottom > window.innerHeight) heading.focus();
+    } catch (error) {
+      errors.textContent = error instanceof Error ? error.message : 'Check the inputs and try again.';
+      errors.hidden = false;
+    }
+  }
+
+  add.addEventListener('click', () => {
+    addZone(true);
+    invalidate();
+  });
+
+  form.addEventListener('input', invalidate);
+  form.addEventListener('change', invalidate);
+
+  form.addEventListener('submit', (event) => {
+    event.preventDefault();
+    calculate();
+  });
+
+  form.addEventListener('reset', () => {
+    queueMicrotask(() => {
+      zones.replaceChildren();
+      addZone();
+      options.open = false;
+      invalidate();
+      empty.textContent = initialMessage;
+    });
+  });
+
+  byId('example').addEventListener('click', () => {
+    form.reset();
+
+    queueMicrotask(() => {
+      const beds = zones.querySelector('.zone')!;
+      const lawn = addZone();
+
+      for (const [name, value] of Object.entries({
+        label: 'Raised beds',
+        length: '8',
+        width: '4',
+        target: '12',
+        existing: '6',
+        count: '2',
+      })) {
+        field(beds, name).value = value;
+      }
+
+      select(lawn, 'shape').value = 'known';
+      syncShape(lawn);
+      for (const [name, value] of Object.entries({
+        label: 'Lawn patch',
+        area: '156',
+        target: '1',
+      })) {
+        field(lawn, name).value = value;
+      }
+
+      for (const [name, value] of Object.entries({
+        settling: '10',
+        increment: '0.5',
+        'bulk-price': '45',
+        'bulk-fee': '30',
+        'bag-volume': '2',
+        'bag-price': '5',
+      })) {
+        field(form, name).value = value;
+      }
+
+      options.open = true;
+      calculate();
+    });
+  });
+
+  byId('print').addEventListener('click', () => window.print());
+  addZone();
+</script>
+
+<style is:global>
+  :root {
+    --jm-ink: #1c2b23;
+    --jm-muted: #526056;
+    --jm-page: #f6f5ef;
+    --jm-line: #d7dbd0;
+    --jm-accent: #f0b366;
+    --jm-soft: #eef2e9;
+    --jm-radius: 14px;
+    --jm-wrap: 1160px;
+  }
+
+  *, *::before, *::after { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  body { margin: 0; background: var(--jm-page); color: var(--jm-ink); font: 16px/1.55 system-ui, sans-serif; }
+  h1, h2, h3, p, dl { margin: 0; }
+  h1, h2, h3 { line-height: 1.12; letter-spacing: -.035em; }
+  h2 { font-size: clamp(1.5rem, 2.8vw, 2rem); }
+  a { color: inherit; text-underline-offset: .2em; }
+  button, input, select { font: inherit; }
+  button, summary { cursor: pointer; }
+  :focus-visible { outline: 3px solid #a24913; outline-offset: 3px; }
+
+  .wrap { width: min(calc(100% - 2rem), var(--jm-wrap)); margin-inline: auto; }
+  .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+
+  nav a:hover, nav a[aria-current="page"] { text-decoration: underline; }
+
+  .calculator, .guide { display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr); align-items: start; gap: 1.2rem; }
+  .panel { min-width: 0; padding: clamp(1rem, 3vw, 1.75rem); border: 1px solid var(--jm-line); border-radius: var(--jm-radius); background: #fff; box-shadow: 0 4px 12px #1c2b2309; }
+  .panel-heading { display: flex; justify-content: space-between; flex-wrap: wrap; gap: .5rem 1rem; align-items: flex-start; margin-bottom: 1.15rem; }
+  .panel-heading p, .hint { margin-top: .45rem; color: var(--jm-muted); }
+  .hint { font-size: .88rem; }
+
+  fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
+  legend { margin-bottom: .5rem; padding: 0; font-weight: 750; }
+  .zone { margin-bottom: .85rem; padding: .6rem .85rem .85rem; border: 1px solid var(--jm-line); border-radius: 8px; background: var(--jm-soft); }
+  .zone legend, .quote legend { padding-inline: .3rem; }
+  .zone .text-button { margin-top: .4rem; }
+  .fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .75rem; }
+  label { display: block; min-width: 0; font-size: .88rem; font-weight: 650; }
+  input, select { display: block; width: 100%; min-width: 0; min-height: 44px; margin-top: .3rem; padding: .53rem .65rem; border: 1px solid #8c998e; border-radius: 6px; background: #fff; color: var(--jm-ink); }
+  .form-section, .options { margin-top: 1.2rem; padding-top: .75rem; border-top: 1px solid var(--jm-line); }
+  summary { font-weight: 700; }
+  .quote-grid { display: grid; gap: .75rem; margin-top: .75rem; }
+  .quote { padding: .5rem .75rem .85rem; border: 1px solid var(--jm-line); border-radius: 8px; }
+
+  .actions { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem; margin-top: 1.15rem; }
+  .primary, .secondary, .text-button { display: inline-flex; align-items: center; gap: .3rem; min-height: 42px; padding: .5rem .85rem; border-radius: 6px; font-weight: 750; }
+  .primary { border: 1px solid var(--jm-ink); background: var(--jm-ink); color: #fff; }
+  .primary:hover { background: #344c3d; }
+  .secondary { border: 1px solid #829386; background: #fff; color: var(--jm-ink); text-decoration: none; }
+  .secondary:hover { background: var(--jm-soft); }
+  .text-button { border: 0; background: transparent; color: #31533f; text-decoration: underline; }
+  .errors { margin-top: .8rem; padding: .65rem .75rem; background: #fceee5; color: #782f17; border-radius: 6px; }
+
+  .result-panel { border-top: 5px solid var(--jm-accent); }
+  .headline { display: flex; align-items: baseline; flex-wrap: wrap; gap: .45rem; padding-block: .75rem; }
+  .headline strong { font-size: clamp(2.3rem, 5vw, 3.6rem); line-height: 1; letter-spacing: -.07em; overflow-wrap: anywhere; }
+  .headline span { font-weight: 700; }
+  .result-list > div { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: .5rem; border-top: 1px solid var(--jm-line); padding-block: .55rem; font-size: .9rem; }
+  .result-list dt { color: var(--jm-muted); }
+  .result-list dd { margin: 0; text-align: right; font-weight: 700; overflow-wrap: anywhere; }
+  .purchase h3 { margin-block: 1rem .45rem; }
+  .comparison { margin-top: .55rem; padding: .55rem .7rem; border-radius: 6px; background: var(--jm-soft); }
+  .privacy { margin-top: 1rem; }
+  .breakdown { grid-column: 1 / -1; }
+  .table-scroll { overflow-x: auto; margin-top: .7rem; }
+  table { width: 100%; border-collapse: collapse; font-size: .9rem; font-variant-numeric: tabular-nums; }
+  caption { padding-bottom: .4rem; text-align: left; color: var(--jm-muted); }
+  th, td { padding: .6rem; border-bottom: 1px solid var(--jm-line); text-align: left; }
+  thead th { background: var(--jm-soft); }
+
+  .guide { padding-block: clamp(2.75rem, 8vw, 5rem); }
+  .guide h2 + p { margin-top: .65rem; }
+  .guide ol { padding-left: 1.3rem; }
+  .guide li { margin-block: .55rem; }
+  .subheading { margin-top: 1.4rem; }
+  .source-note { margin-top: .85rem; }
+  .example-card { min-width: 0; padding: 1.2rem; border: 1px solid var(--jm-line); border-radius: var(--jm-radius); background: var(--jm-soft); }
+  .example-card p, .faq p, .related p { margin-top: .65rem; }
+  .example-card a { display: inline-block; margin-top: .8rem; font-weight: 700; }
+  .faq { padding-bottom: clamp(2rem, 5vw, 3rem); }
+  .faq h2 { margin-bottom: .55rem; }
+  .faq details { border-bottom: 1px solid var(--jm-line); padding-block: .8rem; }
+  .faq p { max-width: 70ch; }
+  .related { padding-bottom: clamp(2.25rem, 6vw, 4rem); }
+  .related a { font-weight: 700; }
+
+  @media (max-width: 760px) {
+    .calculator, .guide { grid-template-columns: 1fr; }
+  }
+
+  @media (max-width: 430px) {
+    .fields { grid-template-columns: 1fr; }
+
+  }
+
+  @media print {
+    body { background: #fff; }
+    .site-header, .site-footer, .jm-hero, .skip, form, .guide, .faq, .related,
+    .result-actions, .privacy { display: none; }
+    .calculator { display: block; width: 100%; margin: 0; }
+    .panel { padding: .6rem 0; border: 0; box-shadow: none; }
+    .table-scroll { overflow: visible; }
+    tr { break-inside: avoid; }
+  }
+</style>

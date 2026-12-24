@@ -1,0 +1,693 @@
+---
+import Layout from '../../../layouts/Layout.astro';
+import LoadExample from '../../../components/LoadExample.astro';
+import { calculatorHref } from '../../../lib/calculators';
+
+const title = 'Concrete Calculator: Cubic Yards, Bags & Cost | Jobsite Math';
+
+const description =
+  'Calculate concrete for slabs, footings, and round forms. Get cubic yards, whole bag counts, ready-mix order quantities, and material costs.';
+
+const depths = [3, 4, 5, 6, 8, 12];
+---
+
+<Layout current="concrete" heading={"Concrete calculator"} intro={"Find out how many cubic yards or bags you need for a slab, footing, or round form. Compare bagged concrete with a ready-mix order."} {title} {description}>
+  <section class="wrap layout jm-worksheet" id="calculator" tabindex="-1" aria-labelledby="calc-title">
+    <form class="panel jm-card" id="concrete-form" novalidate>
+      <div class="panel-heading">
+        <div>
+          <h2 id="calc-title">Measure your concrete pours</h2>
+          <p class="hint">Add one row per shape or thickness. Group identical footings or forms using the quantity field.</p>
+        </div>
+        <LoadExample id="example" />
+      </div>
+
+      <div id="pours"></div>
+      <button class="secondary" id="add-pour" type="button">
+        <span aria-hidden="true">+</span> Add pour
+      </button>
+
+      <p class="hint">Use the inside dimensions of the space to fill. When a slab and footing overlap, enter only the footing volume below or outside the volume counted in the slab.</p>
+
+      <fieldset class="form-section">
+        <legend>Extra concrete</legend>
+        <div class="fields">
+          <label>Allowance for overage (%)
+            <input name="allowance" type="number" min="0" max="100" step="any" value="0" aria-describedby="allowance-help" />
+          </label>
+        </div>
+        <p class="hint" id="allowance-help">Use an allowance that reflects the accuracy of your measurements, uneven areas, and expected handling losses. The calculator applies it once to the total measured volume.</p>
+      </fieldset>
+
+      <details id="purchasing">
+        <summary>Concrete bag calculator and ready-mix cost</summary>
+        <div class="quote-grid">
+          <fieldset class="quote">
+            <legend>Bagged concrete</legend>
+            <div class="fields">
+              <label>Mixed yield per bag (ft³)
+                <input name="yield" type="number" min="0" step="any" placeholder="e.g. 0.60" />
+              </label>
+              <label>Price per bag ($)
+                <input name="bag-price" type="number" min="0" step="any" placeholder="Optional" />
+              </label>
+              <label>Bagged order fee ($)
+                <input name="bag-fee" type="number" min="0" step="any" value="0" />
+              </label>
+            </div>
+            <p class="hint">Enter the mixed volume stated on the package or product sheet. The bag’s weight does not tell you its yield.</p>
+          </fieldset>
+          <fieldset class="quote">
+            <legend>Ready-mix concrete</legend>
+            <div class="fields">
+              <label>Supplier order increment (yd³)
+                <input name="increment" type="number" min="0" step="any" placeholder="Optional" />
+              </label>
+              <label>Ready-mix price ($ per yd³)
+                <input name="mix-price" type="number" min="0" step="any" placeholder="Optional" />
+              </label>
+              <label>Ready-mix order fee ($)
+                <input name="mix-fee" type="number" min="0" step="any" value="0" />
+              </label>
+            </div>
+            <p class="hint">Leave the increment blank for an unrounded quantity. Enter any quoted delivery or short-load charge in the order fee. Confirm minimum orders with the supplier.</p>
+          </fieldset>
+        </div>
+        <p class="hint">Compare mixes suitable for the same job. Estimated totals include the fees you enter and exclude tax, pumping, prep, and labor.</p>
+      </details>
+
+      <div class="actions">
+        <button class="primary" type="submit">Calculate concrete</button>
+        <button class="text-button" type="reset">Reset</button>
+      </div>
+
+      <p class="error" id="error" role="alert" hidden></p>
+      <noscript><p>Enable JavaScript to use the calculator. The volume formulas and worked example are below.</p></noscript>
+    </form>
+
+    <aside class="panel jm-card result-panel" aria-labelledby="result-title">
+      <h2 id="result-title" tabindex="-1">Your concrete estimate</h2>
+      <p class="hint" id="empty">Enter the dimensions of your first pour to see its volume.</p>
+
+      <div id="result" hidden>
+        <div class="headline"><strong id="yards"></strong><span>yd³ needed before order rounding</span></div>
+        <dl class="results" id="volumes"></dl>
+
+        <section class="orders" aria-labelledby="order-title">
+          <h3 id="order-title">What to order</h3>
+          <dl class="results" id="order-lines"></dl>
+          <p class="comparison" id="comparison" hidden></p>
+        </section>
+
+        <div class="actions result-actions">
+          <a class="secondary" href="#breakdown">View pour breakdown</a>
+          <button class="secondary" id="print" type="button">Print estimate</button>
+        </div>
+      </div>
+
+      <p class="hint privacy">Your measurements and prices stay in this browser.</p>
+    </aside>
+
+    <section class="panel breakdown" id="breakdown" aria-labelledby="breakdown-title" hidden>
+      <h2 id="breakdown-title">Concrete volume by pour</h2>
+      <div class="table-scroll" tabindex="0" role="region" aria-label="Measured concrete volume per pour">
+        <table>
+          <caption>Measured volume per row before the project allowance.</caption>
+          <thead>
+            <tr>
+              <th scope="col">Pour</th>
+              <th scope="col">Quantity</th>
+              <th scope="col">Dimensions per unit</th>
+              <th scope="col">Volume per unit</th>
+              <th scope="col">Total volume</th>
+            </tr>
+          </thead>
+          <tbody id="rows"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <p class="sr-only" id="status" role="status"></p>
+  </section>
+
+  <section class="wrap guide" id="method" aria-labelledby="method-title">
+    <div>
+      <h2 id="method-title">How much concrete do I need?</h2>
+      <ol>
+        <li><strong>For a slab or rectangular footing:</strong> multiply length in feet by width in feet, then multiply by depth in inches divided by 12.</li>
+        <li><strong>For a round form:</strong> convert the inside diameter to feet and divide it by two to get the radius. Multiply π × radius² × fill depth in feet.</li>
+        <li><strong>Convert cubic feet to cubic yards:</strong> divide by 27. Add the allowance to the measured volume before you round the order.</li>
+        <li><strong>Work out the bags or ready-mix quantity:</strong> divide cubic feet by the stated mixed yield per bag and round up. For ready mix, round cubic yards up to your supplier’s order increment if one applies.</li>
+      </ol>
+
+      <h3 class="subheading">How much area does one cubic yard of concrete cover?</h3>
+      <div class="table-scroll" tabindex="0" role="region" aria-label="Concrete coverage by slab thickness">
+        <table>
+          <caption>Coverage of 1 yd³ at an even thickness, before allowance.</caption>
+          <thead><tr><th scope="col">Thickness</th><th scope="col">Coverage</th></tr></thead>
+          <tbody>
+            {depths.map((depth) => (
+              <tr>
+                <th scope="row">{depth} in</th>
+                <td>{new Intl.NumberFormat('en-US', { maximumFractionDigits: 2 }).format(324 / depth)} ft²</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+
+      <p class="source-note">
+        References:
+        <a href="https://www.cemexusa.com/ready-mix-concrete-calculator">Cemex concrete volume guidance</a>,
+        <a href="https://www.heidelbergmaterials.us/resources/calculators">Heidelberg Materials ordering guidance</a>,
+        <a href="https://www.quikrete.com/construction-products-guide/-/assets/files/data_sheet-concrete%20mix%201101.pdf">QUIKRETE mix data sheet</a>,
+        and <a href="https://www.sakrete.com/product/high-strength-concrete-mix/">Sakrete mix yields</a>.
+      </p>
+    </div>
+
+    <aside class="example-card">
+      <h3>Worked example: a slab and a separate footing</h3>
+      <p>A 12 × 10 ft slab at 4 inches needs <strong>40 ft³</strong>. A separate 10 × 1 ft footing at 6 inches adds <strong>5 ft³</strong>.</p>
+      <p>With an illustrative 10% allowance, the total is <strong>49.5 ft³</strong>, or about <strong>1.833 yd³</strong>.</p>
+      <p>That takes <strong>83 bags</strong> at 0.60 ft³ per bag, or <strong>2 yd³</strong> if ready mix is sold in quarter-yard increments.</p>
+    </aside>
+  </section>
+
+  <section class="wrap faq" id="faq" aria-labelledby="faq-title">
+    <h2 id="faq-title">Concrete calculator FAQs</h2>
+
+    <details>
+      <summary>How much concrete do I need for a 10 × 10 slab at 4 inches?</summary>
+      <p>The measured volume is 33⅓ ft³, or about 1.235 yd³ before allowance. At a mixed yield of 0.60 ft³ per bag, that’s 56 whole bags before allowance.</p>
+    </details>
+
+    <details>
+      <summary>How many 80 lb bags of concrete make one cubic yard?</summary>
+      <p>At 0.60 ft³ of mixed yield per bag, 27 ÷ 0.60 is 45 bags. An 80 lb high-yield product may make more volume per bag, so check the label for your exact mix.</p>
+    </details>
+
+    <details>
+      <summary>How do I enter a footing or trench?</summary>
+      <p>Use the rectangular option and enter the footing’s length, width, and fill depth. Use separate rows where the dimensions change. Avoid counting the same corner or slab intersection twice.</p>
+    </details>
+
+    <details>
+      <summary>Can I use the round form option for a post hole?</summary>
+      <p>Yes, it estimates the gross volume of a cylindrical hole or form. If a post occupies part of that space, enter the measured displacement in cubic feet per hole. An irregular hole may need a separate allowance.</p>
+    </details>
+
+    <details>
+      <summary>Does the calculator recommend slab or footing thickness?</summary>
+      <p>Use the dimensions from your project plan. This worksheet estimates material from those dimensions. Thickness, mix strength, reinforcement, and base preparation depend on the application and site.</p>
+    </details>
+  </section>
+
+  <section class="wrap related" aria-labelledby="related-title">
+    <h2 id="related-title">Estimating the base or comparing patio materials?</h2>
+    <p>
+      Use the <a href={calculatorHref('gravel')}>gravel calculator</a> for your aggregate base.
+                  <span> For an alternative patio surface, use the <a href={calculatorHref('paver')}>paver calculator</a> to estimate packs, base, and bedding sand.</span>
+    </p>
+  </section>
+
+  <template id="pour-template">
+    <fieldset class="pour">
+      <legend></legend>
+      <div class="fields">
+        <label>Pour name
+          <input name="label" type="text" maxlength="100" placeholder="e.g. Patio slab" />
+        </label>
+        <label>Shape
+          <select name="shape">
+            <option value="rectangle">Slab or rectangular footing</option>
+            <option value="round">Round hole or cylindrical form</option>
+            <option value="known">Known footprint area</option>
+          </select>
+        </label>
+        <label data-shape="rectangle">Length (ft)
+          <input name="length" type="number" min="0" step="any" />
+        </label>
+        <label data-shape="rectangle">Width (ft)
+          <input name="width" type="number" min="0" step="any" />
+        </label>
+        <label data-shape="round" hidden>Inside diameter (in)
+          <input name="diameter" type="number" min="0" step="any" disabled />
+        </label>
+        <label data-shape="known" hidden>Footprint area (ft²)
+          <input name="area" type="number" min="0" step="any" disabled />
+        </label>
+        <label>Thickness or fill depth (in)
+          <input name="depth" type="number" min="0" step="any" />
+        </label>
+        <label>Identical pours
+          <input name="quantity" type="number" min="1" step="1" value="1" />
+        </label>
+        <label data-shape="round" hidden>Post displacement per hole (ft³)
+          <input name="displacement" type="number" min="0" step="any" value="0" disabled />
+        </label>
+      </div>
+      <button class="text-button remove" type="button">Remove pour</button>
+    </fieldset>
+  </template>
+</Layout>
+
+<script>
+  type Line = [string, string];
+  type Pour = {
+    label: string;
+    quantity: number;
+    dimensions: string;
+    perUnit: number;
+    volume: number;
+  };
+
+  const byId = (id: string) => document.getElementById(id)!;
+  const form = document.querySelector<HTMLFormElement>('#concrete-form')!;
+  const template = document.querySelector<HTMLTemplateElement>('#pour-template')!;
+  const add = document.querySelector<HTMLButtonElement>('#add-pour')!;
+  const purchasing = document.querySelector<HTMLDetailsElement>('#purchasing')!;
+  const pours = byId('pours');
+  const result = byId('result');
+  const breakdown = byId('breakdown');
+  const empty = byId('empty');
+  const error = byId('error');
+  const initial = empty.textContent ?? '';
+
+  const number = new Intl.NumberFormat('en-US', { maximumFractionDigits: 3 });
+  const money = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' });
+
+  const field = (parent: ParentNode, name: string) =>
+    parent.querySelector<HTMLInputElement>(`input[name="${name}"]`)!;
+
+  const select = (parent: ParentNode, name: string) =>
+    parent.querySelector<HTMLSelectElement>(`select[name="${name}"]`)!;
+
+  function text(id: string, value: string) {
+    byId(id).textContent = value;
+  }
+
+  function format(value: number) {
+    return value > 0 && value < 0.0005 ? '<0.001' : number.format(value);
+  }
+
+  function read(
+    input: HTMLInputElement,
+    label: string,
+    { optional = false, zero = false, max = Infinity, whole = false } = {},
+  ) {
+    if (optional && input.value === '' && !input.validity.badInput) return undefined;
+
+    const value = input.valueAsNumber;
+    if (!Number.isFinite(value) || (zero ? value < 0 : value <= 0) ||
+      value > max || (whole && !Number.isSafeInteger(value))) {
+      const disclosure = input.closest('details');
+      if (disclosure) disclosure.open = true;
+      input.focus();
+      const range = whole ? 'a positive whole number'
+        : max === 100 ? 'a value from 0 to 100'
+        : zero ? 'zero or a positive value' : 'a positive value';
+      throw new Error(`Enter ${range} for ${label}.`);
+    }
+
+    return value;
+  }
+
+  function invalidate() {
+    if (!result.hidden) empty.textContent = 'Inputs changed. Calculate again to update the estimate.';
+    result.hidden = breakdown.hidden = error.hidden = true;
+    empty.hidden = false;
+    text('status', '');
+  }
+
+  function syncShape(row: HTMLFieldSetElement) {
+    const shape = select(row, 'shape').value;
+    row.querySelectorAll<HTMLElement>('[data-shape]').forEach((label) => {
+      label.hidden = label.dataset.shape !== shape;
+      label.querySelector('input')!.disabled = label.hidden;
+    });
+  }
+
+  function labelPours() {
+    const rows = [...pours.querySelectorAll<HTMLFieldSetElement>('.pour')];
+    rows.forEach((row, index) => {
+      row.querySelector('legend')!.textContent = `Pour ${index + 1}`;
+      const remove = row.querySelector<HTMLButtonElement>('.remove')!;
+      remove.hidden = rows.length === 1;
+      remove.setAttribute('aria-label', `Remove pour ${index + 1}`);
+    });
+  }
+
+  function addPour(focus = false) {
+    const row = template.content.firstElementChild!.cloneNode(true) as HTMLFieldSetElement;
+    const shape = select(row, 'shape');
+    shape.addEventListener('change', () => syncShape(row));
+
+    row.querySelector('.remove')!.addEventListener('click', () => {
+      row.remove();
+      labelPours();
+      invalidate();
+      add.focus();
+    });
+
+    pours.append(row);
+    syncShape(row);
+    labelPours();
+    if (focus) shape.focus();
+    return row;
+  }
+
+  function measure(row: HTMLFieldSetElement, index: number): Pour {
+    const label = field(row, 'label').value.trim() || `Pour ${index + 1}`;
+    const positive = (name: string, subject: string) => read(field(row, name), `${label}: ${subject}`)!;
+    const depth = positive('depth', 'fill depth');
+    const quantity = read(field(row, 'quantity'), `${label}: identical pours`, { whole: true })!;
+
+    let area: number;
+    let dimensions: string;
+    let displaced = 0;
+
+    switch (select(row, 'shape').value) {
+      case 'round': {
+        const diameter = positive('diameter', 'inside diameter');
+        area = Math.PI * (diameter / 24) ** 2;
+        dimensions = `${format(diameter)} in diameter × ${format(depth)} in deep`;
+        displaced = read(field(row, 'displacement'), `${label}: post displacement`, { zero: true })!;
+        if (displaced > 0) dimensions += ` · ${format(displaced)} ft³ displaced`;
+        break;
+      }
+      case 'known':
+        area = positive('area', 'footprint area');
+        dimensions = `${format(area)} ft² × ${format(depth)} in deep`;
+        break;
+      default: {
+        const length = positive('length', 'length');
+        const width = positive('width', 'width');
+        area = length * width;
+        dimensions = `${format(length)} × ${format(width)} ft · ${format(depth)} in deep`;
+      }
+    }
+
+    const gross = area * (depth / 12);
+    if (displaced >= gross && displaced > 0) {
+      field(row, 'displacement').focus();
+      throw new Error(`${label}: post displacement must be less than the volume of the hole.`);
+    }
+
+    const perUnit = gross - displaced;
+    const volume = perUnit * quantity;
+    if (!Number.isFinite(volume) || volume <= 0) throw new Error(`${label}: check the dimensions and quantity.`);
+
+    return { label, quantity, dimensions, perUnit, volume };
+  }
+
+  function wholeUnits(value: number) {
+    const nearest = Math.round(value);
+    const tolerance = 4 * Number.EPSILON * Math.abs(value);
+    const units = nearest >= 1 && Math.abs(value - nearest) <= tolerance
+      ? nearest : Math.max(1, Math.ceil(value));
+    if (!Number.isSafeInteger(units)) throw new Error('Check the bag yield or ready-mix order increment.');
+    return units;
+  }
+
+  function writeList(id: string, entries: Line[]) {
+    const fragment = document.createDocumentFragment();
+
+    for (const [label, value] of entries) {
+      const row = document.createElement('div');
+      const term = document.createElement('dt');
+      const detail = document.createElement('dd');
+      term.textContent = label;
+      detail.textContent = value;
+      row.append(term, detail);
+      fragment.append(row);
+    }
+
+    byId(id).replaceChildren(fragment);
+  }
+
+  function writeRows(entries: Pour[]) {
+    const fragment = document.createDocumentFragment();
+
+    for (const item of entries) {
+      const row = document.createElement('tr');
+      const cells = [
+        item.label,
+        format(item.quantity),
+        item.dimensions,
+        `${format(item.perUnit)} ft³`,
+        `${format(item.volume)} ft³ · ${format(item.volume / 27)} yd³`,
+      ];
+
+      cells.forEach((value, index) => {
+        const cell = document.createElement(index === 0 ? 'th' : 'td');
+        if (index === 0) cell.setAttribute('scope', 'row');
+        cell.textContent = value;
+        row.append(cell);
+      });
+
+      fragment.append(row);
+    }
+
+    byId('rows').replaceChildren(fragment);
+  }
+
+  function orderFor(targetFeet: number, targetYards: number) {
+    const optional = (name: string, label: string, zero = false) =>
+      read(field(form, name), label, { optional: true, zero });
+
+    const yieldPerBag = optional('yield', 'mixed yield per bag');
+    const bagPrice = optional('bag-price', 'price per bag', true);
+    const bagFee = read(field(form, 'bag-fee'), 'bagged order fee', { zero: true })!;
+    const increment = optional('increment', 'ready-mix order increment');
+    const mixPrice = optional('mix-price', 'price per cubic yard', true);
+    const mixFee = read(field(form, 'mix-fee'), 'ready-mix order fee', { zero: true })!;
+
+    if (yieldPerBag === undefined && bagPrice !== undefined) {
+      purchasing.open = true;
+      field(form, 'yield').focus();
+      throw new Error('Enter mixed yield per bag before pricing the bagged order.');
+    }
+
+    const bags = yieldPerBag === undefined ? undefined : wholeUnits(targetFeet / yieldPerBag);
+    const bagVolume = bags === undefined || yieldPerBag === undefined ? undefined : bags * yieldPerBag;
+    const mixYards = increment === undefined ? targetYards : wholeUnits(targetYards / increment) * increment;
+    const bagTotal = bags === undefined || bagPrice === undefined ? undefined : bags * bagPrice + bagFee;
+    const mixTotal = mixPrice === undefined ? undefined : mixYards * mixPrice + mixFee;
+
+    if ([bagVolume, mixYards, bagTotal, mixTotal].some((value) => value !== undefined && !Number.isFinite(value))) {
+      throw new Error('Check the purchase quantities and prices.');
+    }
+
+    const lines: Line[] = [
+      [
+        increment === undefined ? 'Ready-mix quantity before supplier rounding' : 'Ready-mix quantity to order',
+        `${format(mixYards)} yd³`,
+      ],
+    ];
+
+    if (bags !== undefined && bagVolume !== undefined) {
+      lines.push(['Whole bags', `${format(bags)} · ${format(bagVolume)} ft³ of stated yield`]);
+    }
+    if (mixTotal !== undefined) lines.push(['Estimated ready-mix total', money.format(mixTotal)]);
+    if (bagTotal !== undefined) lines.push(['Estimated bagged total', money.format(bagTotal)]);
+
+    let comparison = '';
+    if (mixTotal !== undefined && bagTotal !== undefined) {
+      const difference = mixTotal - bagTotal;
+      comparison = Math.abs(difference) < 0.005
+        ? 'The two estimated totals are within a cent.'
+        : `${difference < 0 ? 'Ready mix' : 'Bagged concrete'} is ${money.format(Math.abs(difference))} lower using the entered prices and fees.`;
+    }
+
+    return { lines, comparison };
+  }
+
+  function calculate() {
+    invalidate();
+
+    try {
+      const entries = [...pours.querySelectorAll<HTMLFieldSetElement>('.pour')].map(measure);
+      const measured = entries.reduce((sum, item) => sum + item.volume, 0);
+      const allowance = read(field(form, 'allowance'), 'concrete allowance', { zero: true, max: 100 })!;
+      const targetFeet = measured * (1 + allowance / 100);
+      const targetYards = targetFeet / 27;
+
+      if (!Number.isFinite(targetFeet) || targetYards <= 0) {
+        throw new Error('Check the dimensions and allowance. The estimated volume is outside the supported range.');
+      }
+
+      const order = orderFor(targetFeet, targetYards);
+
+      text('yards', format(targetYards));
+      writeList('volumes', [
+        ['Measured volume', `${format(measured)} ft³ · ${format(measured / 27)} yd³`],
+        ['Extra volume', `${format(targetFeet - measured)} ft³ · ${format(allowance)}%`],
+        ['Target volume', `${format(targetFeet)} ft³`],
+      ]);
+
+      writeList('order-lines', order.lines);
+      text('comparison', order.comparison);
+      byId('comparison').hidden = !order.comparison;
+      writeRows(entries);
+
+      result.hidden = breakdown.hidden = false;
+      empty.hidden = true;
+      text('status', `Estimate ready. ${format(targetYards)} cubic yards before order rounding.`);
+
+      const heading = byId('result-title');
+      if (heading.getBoundingClientRect().bottom > window.innerHeight) heading.focus();
+    } catch (failure) {
+      error.textContent = failure instanceof Error ? failure.message : 'Check your measurements and try again.';
+      error.hidden = false;
+    }
+  }
+
+  add.addEventListener('click', () => {
+    addPour(true);
+    invalidate();
+  });
+
+  form.addEventListener('input', invalidate);
+  form.addEventListener('change', invalidate);
+  form.addEventListener('submit', (event) => {
+    event.preventDefault();
+    calculate();
+  });
+
+  form.addEventListener('reset', () => {
+    queueMicrotask(() => {
+      pours.replaceChildren();
+      addPour();
+      purchasing.open = false;
+      invalidate();
+      empty.textContent = initial;
+    });
+  });
+
+  byId('example').addEventListener('click', () => {
+    form.reset();
+
+    queueMicrotask(() => {
+      const slab = pours.querySelector('.pour')!;
+      const footing = addPour();
+
+      for (const [row, values] of [
+        [slab, { label: 'Patio slab', length: '12', width: '10', depth: '4' }],
+        [footing, { label: 'Separate footing', length: '10', width: '1', depth: '6' }],
+      ] as const) {
+        for (const [name, value] of Object.entries(values)) field(row, name).value = value;
+      }
+
+      field(form, 'allowance').value = '10';
+      field(form, 'yield').value = '0.60';
+      field(form, 'increment').value = '0.25';
+      purchasing.open = true;
+      calculate();
+    });
+  });
+
+  byId('print').addEventListener('click', () => window.print());
+  addPour();
+</script>
+
+<style is:global>
+  :root {
+    --jm-ink: #1c2b23;
+    --jm-muted: #526056;
+    --jm-page: #f6f5ef;
+    --jm-line: #d7dbd0;
+    --jm-accent: #f0b366;
+    --jm-soft: #eef2e9;
+    --jm-radius: 14px;
+  }
+
+  *, *::before, *::after { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  body { margin: 0; background: var(--jm-page); color: var(--jm-ink); font: 16px/1.55 system-ui, sans-serif; }
+  h1, h2, h3, p, dl { margin: 0; }
+  h1, h2, h3 { line-height: 1.12; letter-spacing: -.035em; }
+  h2 { font-size: clamp(1.5rem, 2.8vw, 2rem); }
+  a { color: inherit; text-underline-offset: .2em; }
+  button, input, select { font: inherit; }
+  button, summary { cursor: pointer; }
+  :focus-visible { outline: 3px solid #a24913; outline-offset: 3px; }
+
+  .wrap { width: min(calc(100% - 2rem), 1160px); margin-inline: auto; }
+  .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+
+  nav a:hover, nav a[aria-current="page"] { text-decoration: underline; }
+
+  .layout, .guide { display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr); align-items: start; gap: 1.2rem; }
+  .panel { min-width: 0; padding: clamp(1rem, 3vw, 1.75rem); border: 1px solid var(--jm-line); border-radius: var(--jm-radius); background: #fff; box-shadow: 0 4px 12px #1c2b2309; }
+  .panel-heading { display: flex; justify-content: space-between; flex-wrap: wrap; gap: .6rem 1rem; margin-bottom: 1rem; }
+  .hint { margin-top: .5rem; color: var(--jm-muted); font-size: .88rem; }
+  fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
+  legend { margin-bottom: .5rem; padding: 0; font-weight: 750; }
+  .pour { margin-bottom: .85rem; padding: .6rem .85rem .85rem; border: 1px solid var(--jm-line); border-radius: 8px; background: var(--jm-soft); }
+  .pour legend, .quote legend { padding-inline: .3rem; }
+  .fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .75rem; }
+  label { display: block; min-width: 0; font-size: .88rem; font-weight: 650; }
+  input, select { display: block; width: 100%; min-width: 0; min-height: 44px; margin-top: .3rem; padding: .53rem .65rem; border: 1px solid #8c998e; border-radius: 6px; background: #fff; color: var(--jm-ink); }
+  .form-section, #purchasing { margin-top: 1.2rem; padding-top: .75rem; border-top: 1px solid var(--jm-line); }
+  .quote-grid { display: grid; gap: .75rem; margin-top: .75rem; }
+  .quote { padding: .5rem .75rem .85rem; border: 1px solid var(--jm-line); border-radius: 8px; }
+  summary { font-weight: 700; }
+
+  .actions { display: flex; flex-wrap: wrap; gap: .6rem; margin-top: 1.15rem; }
+  .primary, .secondary, .text-button { display: inline-flex; align-items: center; gap: .3rem; min-height: 42px; padding: .5rem .85rem; border-radius: 6px; font-weight: 750; }
+  .primary { border: 1px solid var(--jm-ink); background: var(--jm-ink); color: #fff; }
+  .primary:hover { background: #344c3d; }
+  .secondary { border: 1px solid #829386; background: #fff; color: var(--jm-ink); text-decoration: none; }
+  .secondary:hover { background: var(--jm-soft); }
+  .text-button { border: 0; background: transparent; color: #31533f; text-decoration: underline; align-self: flex-start; }
+  .remove { margin-top: .4rem; }
+  .error { margin-top: .8rem; padding: .65rem .75rem; background: #fceee5; color: #782f17; border-radius: 6px; }
+
+  .result-panel { border-top: 5px solid var(--jm-accent); }
+  .headline { display: flex; align-items: baseline; flex-wrap: wrap; gap: .45rem; padding-block: .75rem; font-weight: 700; }
+  .headline strong { font-size: clamp(2.3rem, 5vw, 3.6rem); letter-spacing: -.07em; line-height: 1; overflow-wrap: anywhere; }
+  .results > div { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: .5rem; border-top: 1px solid var(--jm-line); padding-block: .55rem; font-size: .9rem; }
+  .results dt { color: var(--jm-muted); }
+  .results dd { margin: 0; text-align: right; font-weight: 700; overflow-wrap: anywhere; }
+  .orders h3 { margin-block: 1rem .45rem; }
+  .comparison { margin-top: .55rem; padding: .55rem .7rem; border-radius: 6px; background: var(--jm-soft); }
+  .privacy { margin-top: 1rem; }
+
+  .breakdown { grid-column: 1 / -1; }
+  .table-scroll { overflow-x: auto; margin-top: .7rem; }
+  table { width: 100%; border-collapse: collapse; font-size: .9rem; font-variant-numeric: tabular-nums; }
+  caption { padding-bottom: .4rem; text-align: left; color: var(--jm-muted); }
+  th, td { padding: .6rem; border-bottom: 1px solid var(--jm-line); text-align: left; overflow-wrap: anywhere; }
+  thead th { background: var(--jm-soft); }
+
+  .guide { padding-block: clamp(2.75rem, 8vw, 5rem); }
+  .guide ol { padding-left: 1.3rem; }
+  .guide li { margin-block: .55rem; }
+  .subheading { margin-top: 1.4rem; }
+  .source-note { margin-top: .85rem; }
+  .example-card { padding: 1.2rem; border: 1px solid var(--jm-line); border-radius: var(--jm-radius); background: var(--jm-soft); }
+  .example-card p, .faq p, .related p { margin-top: .65rem; }
+  .faq { padding-bottom: clamp(2rem, 6vw, 4rem); }
+  .faq h2 { margin-bottom: .55rem; }
+  .faq details { border-bottom: 1px solid var(--jm-line); padding-block: .8rem; }
+  .faq p { max-width: 70ch; }
+  .related { padding-bottom: clamp(2rem, 5vw, 3rem); }
+
+  @media (max-width: 760px) {
+    .layout, .guide { grid-template-columns: 1fr; }
+  }
+
+  @media (max-width: 430px) {
+    .fields { grid-template-columns: 1fr; }
+
+  }
+
+  @media print {
+    body { background: #fff; }
+    .site-header, .site-footer, .skip, .jm-hero, form, .guide, .faq, .related, .result-actions, .privacy { display: none; }
+    .layout { display: block; width: 100%; margin: 0; }
+    .panel { padding: .6rem 0; border: 0; box-shadow: none; }
+    .table-scroll { overflow: visible; }
+    tr { break-inside: avoid; }
+  }
+</style>

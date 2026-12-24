@@ -1,0 +1,10 @@
+---
+interface Props {
+  id: string;
+  disabled?: boolean;
+  example?: string;
+}
+
+const { id, disabled, example } = Astro.props;
+---
+<button class="jm-example" type="button" {id} {disabled} data-example={example}>Load example</button>

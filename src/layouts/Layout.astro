@@ -1,0 +1,80 @@
+---
+import SiteHeader from '../components/SiteHeader.astro';
+import SiteFooter from '../components/SiteFooter.astro';
+import CalculatorHero from '../components/CalculatorHero.astro';
+import { brand, calculatorHref, calculators, categorySections, directoryHref, sitePath, type CalculatorId } from '../lib/calculators';
+import '../styles/site.css';
+
+interface Props {
+  current: CalculatorId | 'directory' | 'missing';
+  heading: string;
+  intro: string;
+  title: string;
+  description: string;
+}
+
+const { current, heading, intro, title, description } = Astro.props;
+const isDirectory = current === 'directory';
+const isMissing = current === 'missing';
+const tool = current === 'directory' || current === 'missing' ? undefined : current;
+const homePath = calculatorHref('gravel');
+const path = tool ? calculatorHref(tool) : directoryHref;
+const canonical = Astro.site && !isMissing ? new URL(path, Astro.site).href : undefined;
+const categoryName = tool ? calculators[tool].category : undefined;
+const category = categoryName ? { label: categoryName, href: directoryHref + '#' + categorySections[categoryName] } : undefined;
+const homeCrumb = { label: brand, href: homePath };
+const directoryCrumb = { label: 'Calculators', href: directoryHref };
+const breadcrumb = isDirectory
+  ? [homeCrumb, directoryCrumb]
+  : tool && tool !== 'gravel'
+    ? [homeCrumb, directoryCrumb, { label: calculators[tool].label, href: path }]
+    : [];
+const structuredData = canonical && Astro.site && (tool === 'gravel' ? {
+  '@context': 'https://schema.org',
+  '@type': 'WebSite',
+  name: brand,
+  url: canonical,
+} : {
+  '@context': 'https://schema.org',
+  '@type': 'BreadcrumbList',
+  itemListElement: breadcrumb.map(({ label, href }, index) => ({
+    '@type': 'ListItem',
+    position: index + 1,
+    name: label,
+    item: new URL(href, Astro.site).href,
+  })),
+});
+---
+<!doctype html>
+<html lang="en-US">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#f4f6f2" />
+    <title>{title}</title>
+    <meta name="description" content={description} />
+    <link rel="icon" href={sitePath('/favicon.ico')} sizes="16x16 32x32" />
+    <link rel="icon" href={sitePath('/favicon-96.png')} type="image/png" sizes="96x96" />
+    <link rel="icon" href={sitePath('/favicon.svg')} type="image/svg+xml" sizes="any" />
+    {isMissing && <meta name="robots" content="noindex" />}
+    {canonical && <link rel="canonical" href={canonical} />}
+    <meta property="og:type" content="website" />
+    <meta property="og:locale" content="en_US" />
+    <meta property="og:site_name" content={brand} />
+    <meta property="og:title" content={title} />
+    <meta property="og:description" content={description} />
+    {canonical && <meta property="og:url" content={canonical} />}
+    <meta name="twitter:card" content="summary" />
+    <meta name="twitter:title" content={title} />
+    <meta name="twitter:description" content={description} />
+    {structuredData && <script is:inline type="application/ld+json" set:html={JSON.stringify(structuredData)} />}
+  </head>
+  <body>
+    <SiteHeader current={tool} onDirectory={isDirectory} />
+    <main class="jm-main" id="main-content" tabindex="-1">
+      <CalculatorHero {breadcrumb} {category} worksheet={Boolean(tool)} {heading} {intro} />
+      <slot />
+    </main>
+    <SiteFooter current={tool} />
+  </body>
+</html>

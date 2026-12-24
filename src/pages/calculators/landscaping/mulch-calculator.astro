@@ -1,0 +1,752 @@
+---
+import Layout from '../../../layouts/Layout.astro';
+import LoadExample from '../../../components/LoadExample.astro';
+import { calculatorHref } from '../../../lib/calculators';
+
+const title = 'Mulch Calculator: Cubic Yards, Bags & Coverage | Jobsite Math';
+
+const description =
+  'Calculate how much mulch you need for garden beds and tree rings. Get cubic yards, whole bag counts, bulk costs, and square-foot coverage at your chosen depth.';
+
+const coverageDepths = [1, 2, 3, 4, 6];
+---
+
+<Layout current="mulch" heading={"Mulch calculator"} intro={"Find how many bags or cubic yards you need to mulch garden beds, refresh an existing layer, or cover the ground around trees."} {title} {description}>
+  <section class="wrap layout jm-worksheet" id="calculator" tabindex="-1" aria-labelledby="calc-title">
+    <form class="panel jm-card" id="mulch-form" novalidate>
+      <div class="panel-heading">
+        <div>
+          <h2 id="calc-title">Measure the areas you’ll mulch</h2>
+          <p class="hint">Add beds with different sizes or depths on separate rows. Group identical beds or rings using the quantity field.</p>
+        </div>
+        <LoadExample id="example" />
+      </div>
+
+      <div id="areas"></div>
+      <button class="secondary" type="button" id="add-area">
+        <span aria-hidden="true">+</span> Add area
+      </button>
+
+      <p class="hint" id="depth-help">When refreshing a bed, measure the mulch that will remain. The worksheet subtracts that depth from your target. If you already know how much new mulch to add, enter that depth as the target and leave existing depth at zero.</p>
+
+      <fieldset class="options">
+        <legend>Extra mulch for the order</legend>
+        <div class="fields">
+          <label>Extra for uneven areas or spillage (%)
+            <input name="extra" type="number" min="0" max="100" step="any" value="0" />
+          </label>
+        </div>
+        <p class="hint">This adds material to the order quantity. The measured layer volume remains visible in the estimate.</p>
+      </fieldset>
+
+      <details class="options" id="purchase-options">
+        <summary>Mulch bag calculator and bulk price comparison</summary>
+
+        <div class="quote-grid">
+          <fieldset class="quote">
+            <legend>Bagged mulch</legend>
+            <div class="fields">
+              <label>Bag volume (ft³ per bag)
+                <input name="bag-size" type="number" min="0" step="any" placeholder="e.g. 2" />
+              </label>
+              <label>Price per bag ($)
+                <input name="bag-price" type="number" min="0" step="any" placeholder="Optional" />
+              </label>
+              <label>Bagged order fee ($)
+                <input name="bag-fee" type="number" min="0" step="any" value="0" />
+              </label>
+            </div>
+            <p class="hint">Use the volume printed on the bag, not its weight.</p>
+          </fieldset>
+
+          <fieldset class="quote">
+            <legend>Bulk mulch</legend>
+            <div class="fields">
+              <label>Order increment (yd³)
+                <input name="increment" type="number" min="0" step="any" placeholder="e.g. 0.5" />
+              </label>
+              <label>Bulk price ($ per yd³)
+                <input name="bulk-price" type="number" min="0" step="any" placeholder="Optional" />
+              </label>
+              <label>Bulk order fee ($)
+                <input name="bulk-fee" type="number" min="0" step="any" value="0" />
+              </label>
+            </div>
+            <p class="hint">Leave the increment blank for an unrounded estimate. Check the supplier’s minimum order and any delivery fees.</p>
+          </fieldset>
+        </div>
+
+        <p class="hint">Compare the same mulch type and add the fees that apply. Estimates exclude tax and any charges you haven’t entered.</p>
+      </details>
+
+      <div class="actions">
+        <button class="primary" type="submit">Calculate mulch</button>
+        <button class="text-button" type="reset">Reset</button>
+      </div>
+      <p class="error" id="estimate-error" role="alert" hidden></p>
+      <noscript><p>Enable JavaScript to run the calculators. The coverage table and worked example are below.</p></noscript>
+    </form>
+
+    <aside class="panel jm-card result-panel" aria-labelledby="result-title">
+      <h2 id="result-title" tabindex="-1">Your mulch estimate</h2>
+      <p class="hint" id="empty">Enter your bed dimensions and depth to find your order quantity.</p>
+
+      <div id="estimate" hidden>
+        <div class="headline"><strong id="total"></strong><span>yd³ before purchase rounding</span></div>
+        <dl class="results" id="volume-lines"></dl>
+
+        <section class="purchase" aria-labelledby="order-title">
+          <h3 id="order-title">Bags and bulk order</h3>
+          <dl class="results" id="order-lines"></dl>
+          <p id="comparison" class="comparison" hidden></p>
+        </section>
+
+        <div class="actions result-actions">
+          <a class="secondary" href="#bed-breakdown">View area breakdown</a>
+          <button class="secondary" type="button" id="print">Print estimate</button>
+        </div>
+      </div>
+
+      <p class="hint privacy">Your measurements and prices stay in this browser.</p>
+    </aside>
+
+    <section class="panel breakdown" id="bed-breakdown" aria-labelledby="breakdown-title" hidden>
+      <h2 id="breakdown-title">Mulch needed by area</h2>
+      <div class="table-scroll" tabindex="0" role="region" aria-label="Mulch volume and depth by area">
+        <table>
+          <caption>Measured quantities before the project allowance.</caption>
+          <thead>
+            <tr>
+              <th scope="col">Bed or ring</th>
+              <th scope="col">Quantity</th>
+              <th scope="col">Total footprint</th>
+              <th scope="col">Target depth</th>
+              <th scope="col">Existing depth</th>
+              <th scope="col">Depth to add</th>
+              <th scope="col">Mulch needed</th>
+            </tr>
+          </thead>
+          <tbody id="area-rows"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <p class="sr-only" id="status" role="status"></p>
+  </section>
+
+  <section class="wrap guide" id="coverage" aria-labelledby="coverage-title">
+    <div class="panel">
+      <h2 id="coverage-title">Mulch coverage calculator</h2>
+      <p class="hint">Already have a pile or a few bags? Enter the total volume and the depth you want to spread it.</p>
+
+      <form id="coverage-form" novalidate>
+        <div class="fields">
+          <label>Mulch on hand
+            <input name="volume" type="number" min="0" step="any" />
+          </label>
+          <label>Volume unit
+            <select name="volume-unit">
+              <option value="yards">Cubic yards</option>
+              <option value="feet">Cubic feet</option>
+            </select>
+          </label>
+          <label>Depth to spread (in)
+            <input name="spread-depth" type="number" min="0" step="any" />
+          </label>
+        </div>
+
+        <button class="primary" type="submit">Calculate coverage</button>
+        <p id="coverage-error" class="error" role="alert" hidden></p>
+        <p id="coverage-result" class="comparison" role="status" hidden></p>
+      </form>
+    </div>
+
+    <div>
+      <h3>How much does one yard of mulch cover?</h3>
+      <div class="table-scroll" tabindex="0" role="region" aria-label="Mulch coverage at common depths">
+        <table>
+          <caption>Square feet covered at an even depth.</caption>
+          <thead>
+            <tr><th scope="col">Depth</th><th scope="col">1 cubic yard</th><th scope="col">1 two-cubic-foot bag</th></tr>
+          </thead>
+          <tbody>
+            {coverageDepths.map((depth) => (
+              <tr>
+                <th scope="row">{depth} in</th>
+                <td>{324 / depth} ft²</td>
+                <td>{24 / depth} ft²</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <section class="wrap guide method" aria-labelledby="method-title">
+    <div>
+      <h2 id="method-title">How much mulch do I need?</h2>
+      <ol>
+        <li><strong>Measure the surface you’ll cover.</strong> Multiply length by width for a rectangle. For a tree ring, subtract the uncovered center circle from the outer circle.</li>
+        <li><strong>Find the depth still needed.</strong> Subtract the existing layer from the target for each bed. A bed already at the target needs zero additional mulch.</li>
+        <li><strong>Convert area and depth to volume.</strong> Multiply square feet by inches of new mulch and divide by 12 for cubic feet, or by 324 for cubic yards.</li>
+        <li><strong>Round the amount you buy.</strong> Divide the order volume by the labeled bag size and round up. For bulk, use your supplier’s actual order increment.</li>
+      </ol>
+      <p>See <a href="https://extension.oregonstate.edu/sites/extd8/files/documents/58526/november-newsletter-web.pdf#page=4">Oregon State Extension’s mulch volume formula</a> and <a href="https://www.homedepot.com/c/ah/how-to-mulch-your-yard/9ba683603be9fa5395fab90328394da">Home Depot’s guide to measuring mulch</a>.</p>
+    </div>
+
+    <aside class="example-card">
+      <h3>Worked example: one bed and two tree rings</h3>
+      <p>A 12 × 8 ft bed topped up from 1 inch to 3 inches uses <strong>16 ft³</strong>.</p>
+      <p>Two rings, each with an 8 ft outside diameter and a 2 ft clear center, use <strong>15.708 ft³</strong> at 2 inches deep.</p>
+      <p>The total is about <strong>31.708 ft³</strong>, or <strong>1.174 yd³</strong>. Buy <strong>16 two-cubic-foot bags</strong> or <strong>1.5 yd³</strong> if bulk is sold in half-yard increments.</p>
+    </aside>
+  </section>
+
+  <section class="wrap faq" id="faq" aria-labelledby="faq-title">
+    <h2 id="faq-title">Mulch calculator FAQs</h2>
+
+    <details>
+      <summary>How many 2-cubic-foot bags make a yard of mulch?</summary>
+      <p>One cubic yard is 27 cubic feet. It takes 13.5 two-cubic-foot bags to equal that volume, so buy 14 whole bags to meet or exceed one cubic yard.</p>
+    </details>
+
+    <details>
+      <summary>How much mulch do I need for 100 square feet?</summary>
+      <p>At 3 inches deep, 100 ft² needs 25 ft³, or about 0.926 yd³, before any extra allowance. That’s 13 whole bags if each bag contains 2 ft³.</p>
+    </details>
+
+    <details>
+      <summary>How do I measure a mulch ring around a tree?</summary>
+      <p>Measure the outside diameter of the bed and the inside diameter of the center you’ll leave uncovered. Keep mulch away from the trunk and leave the root flare visible. <a href="https://extension.psu.edu/mulching-landscape-trees">See Penn State Extension’s tree mulching guidance</a>.</p>
+    </details>
+
+    <details>
+      <summary>Do I have to remove old mulch before measuring?</summary>
+      <p>Enter the depth of the old layer you intend to leave. For a bed with uneven depth, divide it into sections and measure each one separately.</p>
+    </details>
+
+    <details>
+      <summary>How do I compare bags with bulk mulch?</summary>
+      <p>Compare the total price of the whole bags or bulk increments you would actually buy. Include any delivery charges and make sure the prices refer to equivalent material.</p>
+    </details>
+  </section>
+
+          <section class="wrap related" aria-labelledby="related-title">
+      <h2 id="related-title">Filling the bed before mulching?</h2>
+      <p>Use the <a href={calculatorHref('topsoil')}>topsoil calculator</a> for the soil volume below the mulch layer.</p>
+    </section>
+
+  <template id="area-template">
+    <fieldset class="area">
+      <legend></legend>
+      <div class="fields">
+        <label>Area name <input name="label" type="text" maxlength="80" placeholder="e.g. Front bed" /></label>
+        <label>Shape
+          <select name="shape">
+            <option value="rectangle">Rectangular bed</option>
+            <option value="ring">Circle or tree ring</option>
+            <option value="known">Known area</option>
+          </select>
+        </label>
+        <label data-shape="rectangle">Length (ft)
+          <input name="length" type="number" min="0" step="any" />
+        </label>
+        <label data-shape="rectangle">Width (ft)
+          <input name="width" type="number" min="0" step="any" />
+        </label>
+        <label data-shape="ring" hidden>Outer diameter (ft)
+          <input name="outer" type="number" min="0" step="any" disabled />
+        </label>
+        <label data-shape="ring" hidden>Uncovered center diameter (ft)
+          <input name="inner" type="number" min="0" step="any" value="0" disabled />
+        </label>
+        <label data-shape="known" hidden>Area (ft²)
+          <input name="known" type="number" min="0" step="any" disabled />
+        </label>
+        <label>Target mulch depth (in)
+          <input name="target" type="number" min="0" step="any" aria-describedby="depth-help" />
+        </label>
+        <label>Existing mulch depth (in)
+          <input name="existing" type="number" min="0" step="any" value="0" aria-describedby="depth-help" />
+        </label>
+        <label>Identical areas
+          <input name="count" type="number" min="1" step="1" value="1" />
+        </label>
+      </div>
+      <button class="text-button remove" type="button">Remove area</button>
+    </fieldset>
+  </template>
+</Layout>
+
+<script>
+  type Line = [string, string];
+  type Area = {
+    label: string;
+    count: number;
+    footprint: number;
+    target: number;
+    existing: number;
+    depth: number;
+    volume: number;
+  };
+
+  const byId = (id: string) => document.getElementById(id)!;
+  const form = document.querySelector<HTMLFormElement>('#mulch-form')!;
+  const coverageForm = document.querySelector<HTMLFormElement>('#coverage-form')!;
+  const template = document.querySelector<HTMLTemplateElement>('#area-template')!;
+  const add = document.querySelector<HTMLButtonElement>('#add-area')!;
+  const options = document.querySelector<HTMLDetailsElement>('#purchase-options')!;
+  const areas = byId('areas');
+  const estimate = byId('estimate');
+  const breakdown = byId('bed-breakdown');
+  const empty = byId('empty');
+  const error = byId('estimate-error');
+  const initial = empty.textContent ?? '';
+
+  const number = new Intl.NumberFormat('en-US', { maximumFractionDigits: 3 });
+  const money = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' });
+
+  const input = (parent: ParentNode, name: string) =>
+    parent.querySelector<HTMLInputElement>(`input[name="${name}"]`)!;
+
+  const select = (parent: ParentNode, name: string) =>
+    parent.querySelector<HTMLSelectElement>(`select[name="${name}"]`)!;
+
+  function text(id: string, message: string) {
+    byId(id).textContent = message;
+  }
+
+  function format(value: number) {
+    return value > 0 && value < 0.0005 ? '<0.001' : number.format(value);
+  }
+
+  function read(
+    field: HTMLInputElement,
+    label: string,
+    { optional = false, zero = false, whole = false, max = Infinity } = {},
+  ) {
+    if (optional && field.value === '' && !field.validity.badInput) return undefined;
+
+    const value = field.valueAsNumber;
+    if (!Number.isFinite(value) || (zero ? value < 0 : value <= 0) ||
+      value > max || (whole && !Number.isSafeInteger(value))) {
+      const disclosure = field.closest('details');
+      if (disclosure) disclosure.open = true;
+      field.focus();
+      const range = whole ? 'a positive whole number'
+        : max === 100 ? 'a value from 0 to 100'
+        : zero ? 'zero or a positive number' : 'a positive number';
+      throw new Error(`Enter ${range} for ${label}.`);
+    }
+
+    return value;
+  }
+
+  function invalidate() {
+    if (!estimate.hidden) empty.textContent = 'Inputs changed. Calculate again to update the estimate.';
+    estimate.hidden = breakdown.hidden = error.hidden = true;
+    empty.hidden = false;
+    text('status', '');
+  }
+
+  function syncShape(row: HTMLFieldSetElement) {
+    const shape = select(row, 'shape').value;
+    row.querySelectorAll<HTMLElement>('[data-shape]').forEach((label) => {
+      label.hidden = label.dataset.shape !== shape;
+      label.querySelector('input')!.disabled = label.hidden;
+    });
+  }
+
+  function labelAreas() {
+    const rows = [...areas.querySelectorAll<HTMLFieldSetElement>('.area')];
+    rows.forEach((row, index) => {
+      row.querySelector('legend')!.textContent = `Area ${index + 1}`;
+      const remove = row.querySelector<HTMLButtonElement>('.remove')!;
+      remove.hidden = rows.length === 1;
+      remove.setAttribute('aria-label', `Remove area ${index + 1}`);
+    });
+  }
+
+  function addArea(focus = false) {
+    const row = template.content.firstElementChild!.cloneNode(true) as HTMLFieldSetElement;
+    const shape = select(row, 'shape');
+    shape.addEventListener('change', () => syncShape(row));
+
+    row.querySelector('.remove')!.addEventListener('click', () => {
+      row.remove();
+      labelAreas();
+      invalidate();
+      add.focus();
+    });
+
+    areas.append(row);
+    syncShape(row);
+    labelAreas();
+    if (focus) shape.focus();
+    return row;
+  }
+
+  function measure(row: HTMLFieldSetElement, index: number): Area {
+    const label = input(row, 'label').value.trim() || `Area ${index + 1}`;
+    const value = (name: string, subject: string, zero = false) =>
+      read(input(row, name), `${label}: ${subject}`, { zero })!;
+
+    let squareFeet: number;
+
+    switch (select(row, 'shape').value) {
+      case 'ring': {
+        const outer = value('outer', 'outer diameter');
+        const inner = value('inner', 'uncovered center diameter', true);
+        if (inner >= outer) {
+          input(row, 'inner').focus();
+          throw new Error(`${label}: the uncovered center must be smaller than the outside diameter.`);
+        }
+        squareFeet = Math.PI * (outer - inner) * (outer + inner) / 4;
+        break;
+      }
+      case 'known':
+        squareFeet = value('known', 'area');
+        break;
+      default:
+        squareFeet = value('length', 'length') * value('width', 'width');
+    }
+
+    const count = read(input(row, 'count'), `${label}: identical areas`, { whole: true })!;
+    const target = value('target', 'target depth');
+    const existing = value('existing', 'existing depth', true);
+    const depth = Math.max(0, target - existing);
+    const footprint = squareFeet * count;
+    const volume = footprint * (depth / 12);
+
+    if (!Number.isFinite(footprint) || footprint <= 0 || !Number.isFinite(volume)) {
+      throw new Error(`${label}: check the dimensions and depth.`);
+    }
+    return { label, count, footprint, target, existing, depth, volume };
+  }
+
+  function wholeUnits(value: number) {
+    if (value === 0) return 0;
+    const nearest = Math.round(value);
+    const tolerance = 4 * Number.EPSILON * Math.abs(value);
+    const count = nearest >= 1 && Math.abs(value - nearest) <= tolerance
+      ? nearest : Math.ceil(value);
+    if (!Number.isSafeInteger(count)) throw new Error('Check the bag size or bulk order increment.');
+    return count;
+  }
+
+  function writeList(id: string, lines: Line[]) {
+    const fragment = document.createDocumentFragment();
+    for (const [label, value] of lines) {
+      const row = document.createElement('div');
+      const term = document.createElement('dt');
+      const detail = document.createElement('dd');
+      term.textContent = label;
+      detail.textContent = value;
+      row.append(term, detail);
+      fragment.append(row);
+    }
+    byId(id).replaceChildren(fragment);
+  }
+
+  function writeBreakdown(entries: Area[]) {
+    const fragment = document.createDocumentFragment();
+
+    for (const entry of entries) {
+      const row = document.createElement('tr');
+      const values = [
+        entry.label,
+        format(entry.count),
+        `${format(entry.footprint)} ft²`,
+        `${format(entry.target)} in`,
+        `${format(entry.existing)} in`,
+        `${format(entry.depth)} in`,
+        `${format(entry.volume)} ft³`,
+      ];
+
+      values.forEach((value, index) => {
+        const cell = document.createElement(index === 0 ? 'th' : 'td');
+        if (index === 0) cell.setAttribute('scope', 'row');
+        cell.textContent = value;
+        row.append(cell);
+      });
+      fragment.append(row);
+    }
+
+    byId('area-rows').replaceChildren(fragment);
+  }
+
+  function orderFor(feet: number, yards: number) {
+    const optional = (name: string, label: string, zero = false) =>
+      read(input(form, name), label, { optional: true, zero });
+
+    const bagSize = optional('bag-size', 'bag volume');
+    const bagPrice = optional('bag-price', 'price per bag', true);
+    const bagFee = read(input(form, 'bag-fee'), 'bagged order fee', { zero: true })!;
+    const increment = optional('increment', 'bulk order increment');
+    const bulkPrice = optional('bulk-price', 'bulk price per cubic yard', true);
+    const bulkFee = read(input(form, 'bulk-fee'), 'bulk order fee', { zero: true })!;
+
+    if (bagPrice !== undefined && bagSize === undefined) {
+      options.open = true;
+      input(form, 'bag-size').focus();
+      throw new Error('Enter the bag volume before estimating bagged mulch cost.');
+    }
+
+    const bags = bagSize === undefined ? undefined : wholeUnits(feet / bagSize);
+    const baggedVolume = bags === undefined || bagSize === undefined ? undefined : bags * bagSize;
+    const bulkYards = increment === undefined ? yards : wholeUnits(yards / increment) * increment;
+    const bagCost = bags === undefined || bagPrice === undefined ? undefined
+      : feet === 0 ? 0 : bags * bagPrice + bagFee;
+    const bulkCost = bulkPrice === undefined ? undefined
+      : feet === 0 ? 0 : bulkYards * bulkPrice + bulkFee;
+
+    if ([baggedVolume, bulkYards, bagCost, bulkCost].some((value) => value !== undefined && !Number.isFinite(value))) {
+      throw new Error('Check the order increment, bag size, and prices.');
+    }
+
+    const lines: Line[] = [[
+      increment === undefined ? 'Bulk volume before supplier rounding' : 'Bulk volume to order',
+      `${format(bulkYards)} yd³`,
+    ]];
+
+    if (bags !== undefined && baggedVolume !== undefined) {
+      lines.push(['Whole bags', `${format(bags)} · ${format(baggedVolume)} ft³ purchased`]);
+    }
+    if (bulkCost !== undefined) lines.push(['Estimated bulk total', money.format(bulkCost)]);
+    if (bagCost !== undefined) lines.push(['Estimated bagged total', money.format(bagCost)]);
+
+    let comparison = '';
+    if (feet === 0) {
+      comparison = 'No additional mulch is needed at the depths entered.';
+    } else if (bulkCost !== undefined && bagCost !== undefined) {
+      const difference = bulkCost - bagCost;
+      comparison = Math.abs(difference) < 0.005
+        ? 'The two estimated totals are within a cent.'
+        : `${difference < 0 ? 'Bulk mulch' : 'Bagged mulch'} is ${money.format(Math.abs(difference))} lower using these quantities and fees.`;
+    }
+
+    return { lines, comparison };
+  }
+
+  function calculate() {
+    invalidate();
+
+    try {
+      const entries = [...areas.querySelectorAll<HTMLFieldSetElement>('.area')].map(measure);
+      const footprint = entries.reduce((sum, entry) => sum + entry.footprint, 0);
+      const measured = entries.reduce((sum, entry) => sum + entry.volume, 0);
+      const extra = read(input(form, 'extra'), 'extra material', { zero: true, max: 100 })!;
+      const feet = measured * (1 + extra / 100);
+      const yards = feet / 27;
+
+      if (!Number.isFinite(footprint) || !Number.isFinite(feet)) {
+        throw new Error('The total area or volume is outside the calculator’s range.');
+      }
+
+      const order = orderFor(feet, yards);
+
+      text('total', format(yards));
+      writeList('volume-lines', [
+        ['Total measured footprint', `${format(footprint)} ft²`],
+        ['New mulch before allowance', `${format(measured)} ft³`],
+        ['Extra material', `${format(Math.max(0, feet - measured))} ft³ · ${format(extra)}%`],
+        ['Order target', `${format(feet)} ft³`],
+      ]);
+      writeList('order-lines', order.lines);
+      text('comparison', order.comparison);
+      byId('comparison').hidden = order.comparison === '';
+      writeBreakdown(entries);
+
+      estimate.hidden = breakdown.hidden = false;
+      empty.hidden = true;
+      text('status', `Estimate ready. ${format(yards)} cubic yards before purchase rounding.`);
+
+      const heading = byId('result-title');
+      if (heading.getBoundingClientRect().bottom > window.innerHeight) heading.focus();
+    } catch (failure) {
+      error.textContent = failure instanceof Error ? failure.message : 'Check your measurements and try again.';
+      error.hidden = false;
+    }
+  }
+
+  function clearCoverage() {
+    byId('coverage-result').hidden = byId('coverage-error').hidden = true;
+  }
+
+  coverageForm.addEventListener('input', clearCoverage);
+  coverageForm.addEventListener('change', clearCoverage);
+
+  coverageForm.addEventListener('submit', (event) => {
+    event.preventDefault();
+    clearCoverage();
+
+    try {
+      const volume = read(input(coverageForm, 'volume'), 'mulch on hand')!;
+      const depth = read(input(coverageForm, 'spread-depth'), 'spread depth')!;
+      const yards = select(coverageForm, 'volume-unit').value === 'yards';
+      const footprint = volume * (yards ? 324 : 12) / depth;
+
+      if (!Number.isFinite(footprint) || footprint <= 0) {
+        throw new Error('Check the volume and depth for out-of-range values.');
+      }
+
+      text('coverage-result', `${format(volume)} ${yards ? 'yd³' : 'ft³'} covers approximately ${format(footprint)} ft² at ${format(depth)} in deep.`);
+      byId('coverage-result').hidden = false;
+    } catch (failure) {
+      text('coverage-error', failure instanceof Error ? failure.message : 'Check the volume and depth.');
+      byId('coverage-error').hidden = false;
+    }
+  });
+
+  add.addEventListener('click', () => {
+    addArea(true);
+    invalidate();
+  });
+
+  form.addEventListener('input', invalidate);
+  form.addEventListener('change', invalidate);
+  form.addEventListener('submit', (event) => {
+    event.preventDefault();
+    calculate();
+  });
+
+  form.addEventListener('reset', () => {
+    queueMicrotask(() => {
+      areas.replaceChildren();
+      addArea();
+      options.open = false;
+      invalidate();
+      empty.textContent = initial;
+    });
+  });
+
+  byId('example').addEventListener('click', () => {
+    form.reset();
+
+    queueMicrotask(() => {
+      const bed = areas.querySelector('.area')!;
+      const rings = addArea();
+      select(rings, 'shape').value = 'ring';
+      syncShape(rings);
+
+      for (const [row, fields] of [
+        [bed, { label: 'Garden bed', length: '12', width: '8', target: '3', existing: '1' }],
+        [rings, { label: 'Tree rings', outer: '8', inner: '2', target: '2', count: '2' }],
+      ] as const) {
+        for (const [name, value] of Object.entries(fields)) input(row, name).value = value;
+      }
+
+      input(form, 'bag-size').value = '2';
+      input(form, 'increment').value = '0.5';
+      options.open = true;
+      calculate();
+    });
+  });
+
+  byId('print').addEventListener('click', () => window.print());
+  addArea();
+</script>
+
+<style is:global>
+  :root {
+    --jm-ink: #1c2b23;
+    --jm-muted: #526056;
+    --jm-page: #f6f5ef;
+    --jm-line: #d7dbd0;
+    --jm-accent: #f0b366;
+    --jm-soft: #eef2e9;
+    --jm-radius: 14px;
+  }
+
+  *, *::before, *::after { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  body { margin: 0; background: var(--jm-page); color: var(--jm-ink); font: 16px/1.55 system-ui, sans-serif; }
+  h1, h2, h3, p, dl { margin: 0; }
+  h1, h2, h3 { line-height: 1.12; letter-spacing: -.035em; }
+  h2 { font-size: clamp(1.5rem, 2.8vw, 2rem); }
+  a { color: inherit; text-underline-offset: .2em; }
+  button, input, select { font: inherit; }
+  button, summary { cursor: pointer; }
+  :focus-visible { outline: 3px solid #a24913; outline-offset: 3px; }
+
+  .wrap { width: min(calc(100% - 2rem), 1160px); margin-inline: auto; }
+  .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+
+  nav a:hover, nav a[aria-current="page"] { text-decoration: underline; }
+
+  .layout, .guide { display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr); align-items: start; gap: 1.2rem; }
+  .panel { min-width: 0; padding: clamp(1rem, 3vw, 1.75rem); border: 1px solid var(--jm-line); border-radius: var(--jm-radius); background: #fff; box-shadow: 0 4px 12px #1c2b2309; }
+  .panel-heading { display: flex; justify-content: space-between; flex-wrap: wrap; gap: .6rem 1rem; margin-bottom: 1rem; }
+  .hint { margin-top: .5rem; color: var(--jm-muted); font-size: .88rem; }
+
+  fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
+  legend { margin-bottom: .5rem; padding: 0; font-weight: 750; }
+  .area { margin-bottom: .85rem; padding: .6rem .85rem .85rem; border: 1px solid var(--jm-line); border-radius: 8px; background: var(--jm-soft); }
+  .area legend, .quote legend { padding-inline: .3rem; }
+  .fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .75rem; }
+  label { display: block; min-width: 0; font-size: .88rem; font-weight: 650; }
+  input, select { display: block; width: 100%; min-width: 0; min-height: 44px; margin-top: .3rem; padding: .53rem .65rem; border: 1px solid #8c998e; border-radius: 6px; background: #fff; color: var(--jm-ink); }
+  .options { margin-top: 1.2rem; padding-top: .75rem; border-top: 1px solid var(--jm-line); }
+  .quote-grid { display: grid; gap: .75rem; margin-top: .75rem; }
+  .quote { padding: .5rem .75rem .85rem; border: 1px solid var(--jm-line); border-radius: 8px; }
+  summary { font-weight: 700; }
+
+  .actions { display: flex; flex-wrap: wrap; gap: .6rem; margin-top: 1.15rem; }
+  .primary, .secondary, .text-button { display: inline-flex; align-items: center; gap: .3rem; min-height: 42px; padding: .5rem .85rem; border-radius: 6px; font-weight: 750; }
+  .primary { border: 1px solid var(--jm-ink); background: var(--jm-ink); color: #fff; }
+  .primary:hover { background: #344c3d; }
+  .secondary { border: 1px solid #829386; background: #fff; color: var(--jm-ink); text-decoration: none; }
+  .secondary:hover { background: var(--jm-soft); }
+  .text-button { border: 0; background: transparent; color: #31533f; text-decoration: underline; align-self: flex-start; }
+  .remove { margin-top: .4rem; }
+  .error { margin-top: .8rem; padding: .65rem .75rem; background: #fceee5; color: #782f17; border-radius: 6px; }
+
+  .result-panel { border-top: 5px solid var(--jm-accent); }
+  .headline { display: flex; align-items: baseline; flex-wrap: wrap; gap: .45rem; padding-block: .75rem; font-weight: 700; }
+  .headline strong { font-size: clamp(2.3rem, 5vw, 3.6rem); letter-spacing: -.07em; line-height: 1; overflow-wrap: anywhere; }
+  .results > div { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: .5rem; border-top: 1px solid var(--jm-line); padding-block: .55rem; font-size: .9rem; }
+  .results dt { color: var(--jm-muted); }
+  .results dd { margin: 0; text-align: right; font-weight: 700; overflow-wrap: anywhere; }
+  .purchase h3 { margin-block: 1rem .45rem; }
+  .comparison { margin-top: .55rem; padding: .55rem .7rem; border-radius: 6px; background: var(--jm-soft); }
+  .privacy { margin-top: 1rem; }
+
+  .breakdown { grid-column: 1 / -1; }
+  .table-scroll { overflow-x: auto; margin-top: .7rem; }
+  table { width: 100%; border-collapse: collapse; font-size: .9rem; font-variant-numeric: tabular-nums; }
+  caption { padding-bottom: .4rem; text-align: left; color: var(--jm-muted); }
+  th, td { padding: .6rem; border-bottom: 1px solid var(--jm-line); text-align: left; overflow-wrap: anywhere; }
+  thead th { background: var(--jm-soft); }
+  .guide { padding-block: clamp(2rem, 6vw, 4rem); }
+  .method { padding-top: 0; }
+  .guide ol { padding-left: 1.3rem; }
+  .guide li { margin-block: .55rem; }
+  #coverage-form { margin-top: .8rem; }
+  #coverage-form .primary { margin-top: .75rem; }
+  .example-card { padding: 1.2rem; border: 1px solid var(--jm-line); border-radius: var(--jm-radius); background: var(--jm-soft); }
+  .example-card p, .faq p, .related p { margin-top: .65rem; }
+  .faq { padding-bottom: clamp(2rem, 5vw, 3rem); }
+  .faq h2 { margin-bottom: .55rem; }
+  .faq details { border-bottom: 1px solid var(--jm-line); padding-block: .8rem; }
+  .faq p { max-width: 70ch; }
+  .related { padding-bottom: clamp(2rem, 5vw, 3rem); }
+
+  @media (max-width: 760px) {
+    .layout, .guide { grid-template-columns: 1fr; }
+  }
+
+  @media (max-width: 430px) {
+    .fields { grid-template-columns: 1fr; }
+
+  }
+
+  @media print {
+    body { background: #fff; }
+    .site-header, .site-footer, .skip, .jm-hero, form, .guide, .faq, .related, .result-actions, .privacy { display: none; }
+    .layout { display: block; width: 100%; margin: 0; }
+    .panel { padding: .6rem 0; border: 0; box-shadow: none; }
+    .table-scroll { overflow: visible; }
+    tr { break-inside: avoid; }
+  }
+</style>

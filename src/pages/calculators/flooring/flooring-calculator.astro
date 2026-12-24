@@ -1,0 +1,595 @@
+---
+import Layout from '../../../layouts/Layout.astro';
+import LoadExample from '../../../components/LoadExample.astro';
+import { calculatorHref } from '../../../lib/calculators';
+
+const title = 'Flooring Calculator: Square Feet, Boxes & Cost | Jobsite Math';
+
+const description =
+  'Calculate flooring square footage and boxes for multiple rooms. Add waste, compare combined and room-by-room carton orders, and estimate material and labor costs.';
+---
+
+<Layout current="flooring" heading={"Flooring calculator"} intro={"Measure your rooms, add an allowance for cuts, and find out how many boxes to buy together or room by room."} {title} {description}>
+  <section class="wrap layout jm-worksheet" id="calculator" tabindex="-1" aria-labelledby="calc-title">
+    <form class="panel jm-card" id="flooring-form" novalidate>
+      <div class="panel-heading">
+        <div>
+          <h2 id="calc-title">Measure your floor area</h2>
+          <p class="hint">Add rooms, closets, and separate sections that will use the same flooring product.</p>
+        </div>
+        <LoadExample id="example" />
+      </div>
+
+      <div id="rooms"></div>
+      <button class="secondary" id="add-room" type="button">
+        <span aria-hidden="true">+</span> Add room or section
+      </button>
+
+      <fieldset class="form-section">
+        <legend>Carton coverage and extra material</legend>
+        <div class="fields">
+          <label>Flooring coverage per carton (ft²)
+            <input name="coverage" type="number" min="0" step="any" placeholder="Optional for area only" aria-describedby="coverage-help" />
+          </label>
+          <label>Project allowance for cuts and waste (%)
+            <input name="waste" type="number" min="0" max="100" step="any" value="0" />
+          </label>
+        </div>
+        <p class="hint" id="coverage-help">Use the coverage printed on the carton. Enter a room-specific allowance only when that room needs a different percentage.</p>
+      </fieldset>
+
+      <details id="pricing">
+        <summary>Flooring material and installation cost</summary>
+        <div class="fields">
+          <label>Price per carton ($)
+            <input name="price" type="number" min="0" step="any" placeholder="Optional" />
+          </label>
+          <label>Installation labor ($ per measured ft²)
+            <input name="labor" type="number" min="0" step="any" placeholder="Optional" />
+          </label>
+        </div>
+        <p class="hint">Labor uses the measured floor area before waste. Enter a rate that matches that billing basis. The estimate excludes any underlayment, trim, transitions, subfloor work, removal, delivery, and tax that you haven’t included in your rates.</p>
+      </details>
+
+      <div class="actions">
+        <button class="primary" type="submit">Calculate flooring</button>
+        <button class="text-button" type="reset">Reset</button>
+      </div>
+
+      <p class="error" id="error" role="alert" hidden></p>
+      <noscript><p>Enable JavaScript to estimate your order. The formula and worked example are below.</p></noscript>
+    </form>
+
+    <aside class="panel jm-card result-panel" aria-labelledby="result-title">
+      <h2 id="result-title" tabindex="-1">Your flooring estimate</h2>
+      <p class="hint" id="empty">Enter your room dimensions to calculate the project area.</p>
+
+      <div id="result" hidden>
+        <div class="headline"><strong id="total"></strong><span id="total-label"></span></div>
+        <dl id="quantities" class="results"></dl>
+        <p class="comparison" id="comparison" hidden></p>
+
+        <section class="costs" id="costs" aria-labelledby="cost-title" hidden>
+          <h3 id="cost-title">Estimated costs</h3>
+          <dl id="cost-lines" class="results"></dl>
+        </section>
+
+        <div class="actions result-actions">
+          <a class="secondary" href="#breakdown">View room breakdown</a>
+          <button class="secondary" id="print" type="button">Print estimate</button>
+        </div>
+      </div>
+
+      <p class="hint privacy">Your measurements and prices stay in this browser.</p>
+    </aside>
+
+    <section class="panel breakdown" id="breakdown" aria-labelledby="breakdown-title" hidden>
+      <h2 id="breakdown-title">Flooring estimate by room</h2>
+      <div class="table-scroll" role="region" tabindex="0" aria-label="Room measurements and flooring quantities">
+        <table>
+          <caption>Room carton counts show what each area would need if purchased separately.</caption>
+          <thead>
+            <tr>
+              <th scope="col">Room or section</th>
+              <th scope="col">Measured area</th>
+              <th scope="col">Waste allowance</th>
+              <th scope="col">Target coverage</th>
+              <th scope="col" id="carton-heading">Whole cartons</th>
+            </tr>
+          </thead>
+          <tbody id="room-results"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <p class="sr-only" id="status" role="status"></p>
+  </section>
+
+  <section class="wrap guide" id="method" aria-labelledby="method-title">
+    <div>
+      <h2 id="method-title">How many boxes of flooring do I need?</h2>
+      <ol>
+        <li><strong>Measure the floor.</strong> Multiply the length and width of a rectangular room. Split an L-shaped room into rectangles that do not overlap. Include closets and alcoves you plan to cover.</li>
+        <li><strong>Add the allowance for cuts and waste.</strong> Multiply each measured area by 1 plus its waste percentage as a decimal. Use a product and layout allowance that reflects your project.</li>
+        <li><strong>Divide by the carton’s coverage.</strong> For one shared order, add the adjusted areas first, then divide by square feet per carton and round up. For separate orders, round each room up before adding the cartons.</li>
+        <li><strong>Review the installation layout.</strong> The estimate uses area. Plank direction, pattern changes, minimum end-piece lengths, and usable offcuts affect how much material you can actually share.</li>
+      </ol>
+      <p>See <a href="https://int.pergo.com/en/frequently-asked-questions-helpcenter/laminate/installation/how-much-flooring-is-required-for-my-space">Pergo’s flooring measurement guidance</a> and <a href="https://www.homedepot.com/hdus/en_US/DTCCOM/HomePage/Brand_Pages/Tarkett/Docs/Genesis_Buying_Guide.pdf#page=1">Tarkett’s carton estimating example</a>.</p>
+    </div>
+
+    <aside class="example-card">
+      <h3>Worked example: two 90 ft² rooms</h3>
+      <p>Each room needs <strong>99 ft²</strong> after an illustrative 10% allowance. The combined target is <strong>198 ft²</strong>.</p>
+      <p>With cartons covering <strong>22 ft²</strong> each, one combined order needs <strong>9 cartons</strong>. Buying separately takes 5 cartons per room, or <strong>10 cartons</strong> total.</p>
+    </aside>
+  </section>
+
+  <section class="wrap faq" id="faq" aria-labelledby="faq-title">
+    <h2 id="faq-title">Flooring calculator FAQs</h2>
+    <details>
+      <summary>Can I use this for laminate or vinyl plank flooring?</summary>
+      <p>Yes. Enter the square feet per carton from the label for your exact laminate, luxury vinyl plank, or other boxed flooring product.</p>
+    </details>
+    <details>
+      <summary>How many boxes do I need for 300 square feet?</summary>
+      <p>At 20 ft² per carton and a 10% allowance, the target is 330 ft². Divide by 20 and round 16.5 up to 17 cartons. Substitute your own coverage and allowance for your order.</p>
+    </details>
+    <details>
+      <summary>Can I combine rooms with different flooring products?</summary>
+      <p>Run a separate estimate for each product. A combined order assumes that all rooms use the same product and that material can be shared between them.</p>
+    </details>
+    <details>
+      <summary>Should I deduct an island or built-in cabinets?</summary>
+      <p>Measure the floor area you actually intend to cover. Use the product’s instructions and your cabinet layout to decide which footprints to exclude. Enter the resulting net floor area or measure the surrounding rectangles separately.</p>
+    </details>
+    <details>
+      <summary>Does the carton count include underlayment or trim?</summary>
+      <p>Carton counts are for the flooring itself. Underlayment, trim, and transitions have their own coverage and purchase units.</p>
+    </details>
+  </section>
+
+          <section class="wrap related" aria-labelledby="related-title">
+      <h2 id="related-title">Estimating the walls too?</h2>
+      <p>Use the <a href={calculatorHref('drywall')}>drywall calculator</a> for sheet counts and hanging or finishing labor.</p>
+    </section>
+
+  <template id="room-template">
+    <fieldset class="room">
+      <legend></legend>
+      <div class="fields">
+        <label>Room name <input name="label" type="text" maxlength="80" placeholder="e.g. Bedroom" /></label>
+        <label>Measurement type
+          <select name="mode">
+            <option value="rectangle">Length × width</option>
+            <option value="known">Known square footage</option>
+          </select>
+        </label>
+        <label data-mode="rectangle">Length (ft) <input name="length" type="number" min="0" step="any" /></label>
+        <label data-mode="rectangle">Width (ft) <input name="width" type="number" min="0" step="any" /></label>
+        <label data-mode="known" hidden>Net floor area (ft²) <input name="area" type="number" min="0" step="any" disabled /></label>
+        <label>Room-specific waste (%)
+          <input name="room-waste" type="number" min="0" max="100" step="any" placeholder="Use project allowance" />
+        </label>
+      </div>
+      <button class="text-button remove" type="button">Remove room</button>
+    </fieldset>
+  </template>
+</Layout>
+
+<script>
+  type Line = [string, string];
+  type Room = { label: string; area: number; waste: number; target: number };
+
+  const byId = (id: string) => document.getElementById(id)!;
+  const form = document.querySelector<HTMLFormElement>('#flooring-form')!;
+  const template = document.querySelector<HTMLTemplateElement>('#room-template')!;
+  const add = document.querySelector<HTMLButtonElement>('#add-room')!;
+  const pricing = document.querySelector<HTMLDetailsElement>('#pricing')!;
+  const rooms = byId('rooms');
+  const result = byId('result');
+  const breakdown = byId('breakdown');
+  const empty = byId('empty');
+  const error = byId('error');
+  const initial = empty.textContent ?? '';
+
+  const number = new Intl.NumberFormat('en-US', { maximumFractionDigits: 3 });
+  const money = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' });
+
+  const field = (parent: ParentNode, name: string) =>
+    parent.querySelector<HTMLInputElement>(`input[name="${name}"]`)!;
+
+  const select = (parent: ParentNode, name: string) =>
+    parent.querySelector<HTMLSelectElement>(`select[name="${name}"]`)!;
+
+  function text(id: string, value: string) {
+    byId(id).textContent = value;
+  }
+
+  function format(value: number) {
+    return value > 0 && value < 0.0005 ? '<0.001' : number.format(value);
+  }
+
+  function read(
+    input: HTMLInputElement,
+    label: string,
+    { optional = false, zero = false, max = Infinity } = {},
+  ) {
+    if (optional && input.value === '' && !input.validity.badInput) return undefined;
+
+    const value = input.valueAsNumber;
+    if (!Number.isFinite(value) || (zero ? value < 0 : value <= 0) || value > max) {
+      const disclosure = input.closest('details');
+      if (disclosure) disclosure.open = true;
+      input.focus();
+      const range = max === 100 ? 'a value from 0 to 100' : zero ? 'zero or a positive value' : 'a positive value';
+      throw new Error(`Enter ${range} for ${label}.`);
+    }
+
+    return value;
+  }
+
+  function invalidate() {
+    if (!result.hidden) empty.textContent = 'Inputs changed. Calculate again to update the estimate.';
+    result.hidden = breakdown.hidden = error.hidden = true;
+    empty.hidden = false;
+    text('status', '');
+  }
+
+  function syncMode(row: HTMLFieldSetElement) {
+    const mode = select(row, 'mode').value;
+    row.querySelectorAll<HTMLElement>('[data-mode]').forEach((label) => {
+      label.hidden = label.dataset.mode !== mode;
+      label.querySelector('input')!.disabled = label.hidden;
+    });
+  }
+
+  function labelRooms() {
+    const rows = [...rooms.querySelectorAll<HTMLFieldSetElement>('.room')];
+    rows.forEach((row, index) => {
+      row.querySelector('legend')!.textContent = `Room or section ${index + 1}`;
+      const remove = row.querySelector<HTMLButtonElement>('.remove')!;
+      remove.hidden = rows.length === 1;
+      remove.setAttribute('aria-label', `Remove room or section ${index + 1}`);
+    });
+  }
+
+  function addRoom(focus = false) {
+    const row = template.content.firstElementChild!.cloneNode(true) as HTMLFieldSetElement;
+    const mode = select(row, 'mode');
+
+    mode.addEventListener('change', () => syncMode(row));
+    row.querySelector('.remove')!.addEventListener('click', () => {
+      row.remove();
+      labelRooms();
+      invalidate();
+      add.focus();
+    });
+
+    rooms.append(row);
+    syncMode(row);
+    labelRooms();
+    if (focus) mode.focus();
+    return row;
+  }
+
+  function measure(row: HTMLFieldSetElement, index: number, defaultWaste: number): Room {
+    const label = field(row, 'label').value.trim() || `Area ${index + 1}`;
+    const value = (name: string, subject: string) => read(field(row, name), `${label}: ${subject}`)!;
+    const area = select(row, 'mode').value === 'known'
+      ? value('area', 'net floor area')
+      : value('length', 'length') * value('width', 'width');
+
+    const waste = read(field(row, 'room-waste'), `${label}: waste allowance`, {
+      optional: true, zero: true, max: 100,
+    }) ?? defaultWaste;
+
+    const target = area * (1 + waste / 100);
+    if (!Number.isFinite(target) || target <= 0) {
+      throw new Error(`${label} is outside the supported measurement range.`);
+    }
+
+    return { label, area, waste, target };
+  }
+
+  function cartonsFor(area: number, coverage: number) {
+    const ratio = area / coverage;
+    const nearest = Math.round(ratio);
+    const tolerance = 4 * Number.EPSILON * Math.abs(ratio);
+    const count = nearest >= 1 && Math.abs(ratio - nearest) <= tolerance
+      ? nearest : Math.max(1, Math.ceil(ratio));
+
+    if (!Number.isSafeInteger(count)) throw new Error('Check the carton coverage and floor area.');
+    return count;
+  }
+
+  function writeList(id: string, lines: Line[]) {
+    const fragment = document.createDocumentFragment();
+    for (const [label, value] of lines) {
+      const row = document.createElement('div');
+      const term = document.createElement('dt');
+      const detail = document.createElement('dd');
+      term.textContent = label;
+      detail.textContent = value;
+      row.append(term, detail);
+      fragment.append(row);
+    }
+    byId(id).replaceChildren(fragment);
+  }
+
+  function writeBreakdown(entries: Room[], counts?: number[]) {
+    const fragment = document.createDocumentFragment();
+    byId('carton-heading').hidden = counts === undefined;
+
+    entries.forEach((entry, index) => {
+      const row = document.createElement('tr');
+      const values = [
+        entry.label,
+        `${format(entry.area)} ft²`,
+        `${format(entry.waste)}%`,
+        `${format(entry.target)} ft²`,
+      ];
+      if (counts) values.push(format(counts[index]));
+
+      values.forEach((value, column) => {
+        const cell = document.createElement(column === 0 ? 'th' : 'td');
+        if (column === 0) cell.setAttribute('scope', 'row');
+        cell.textContent = value;
+        row.append(cell);
+      });
+
+      fragment.append(row);
+    });
+    byId('room-results').replaceChildren(fragment);
+  }
+
+  function calculate() {
+    invalidate();
+
+    try {
+      const defaultWaste = read(field(form, 'waste'), 'project waste allowance', { zero: true, max: 100 })!;
+      const coverage = read(field(form, 'coverage'), 'carton coverage', { optional: true });
+      const price = read(field(form, 'price'), 'price per carton', { optional: true, zero: true });
+      const labor = read(field(form, 'labor'), 'labor rate', { optional: true, zero: true });
+
+      if (price !== undefined && coverage === undefined) {
+        field(form, 'coverage').focus();
+        throw new Error('Enter the carton coverage to estimate flooring material cost.');
+      }
+
+      const entries = [...rooms.querySelectorAll<HTMLFieldSetElement>('.room')]
+        .map((row, index) => measure(row, index, defaultWaste));
+
+      const area = entries.reduce((sum, room) => sum + room.area, 0);
+      const target = entries.reduce((sum, room) => sum + room.target, 0);
+
+      if (!Number.isFinite(area) || !Number.isFinite(target)) {
+        throw new Error('The total flooring area is outside the supported range.');
+      }
+
+      const lines: Line[] = [
+        ['Measured floor area', `${format(area)} ft²`],
+        ['Extra material allowance', `${format(Math.max(0, target - area))} ft²`],
+        ['Flooring coverage target', `${format(target)} ft²`],
+      ];
+      const costLines: Line[] = [];
+      const laborCost = labor === undefined ? undefined : area * labor;
+      if (laborCost !== undefined && !Number.isFinite(laborCost)) throw new Error('Check the labor rate.');
+
+      let counts: number[] | undefined;
+      let total = format(target);
+      let totalLabel = 'ft² including waste';
+      let comparison = '';
+
+      if (coverage !== undefined) {
+        const combined = cartonsFor(target, coverage);
+        counts = entries.map((room) => cartonsFor(room.target, coverage));
+        const separate = counts.reduce((sum, count) => sum + count, 0);
+        const purchased = combined * coverage;
+
+        if (!Number.isSafeInteger(separate) || !Number.isFinite(purchased)) {
+          throw new Error('Check the carton coverage and floor area.');
+        }
+
+        const difference = Math.max(0, separate - combined);
+        total = format(combined);
+        totalLabel = combined === 1 ? 'carton in one combined order' : 'cartons in one combined order';
+
+        lines.push(
+          ['Order rooms separately', `${format(separate)} cartons`],
+          ['Coverage bought in combined order', `${format(purchased)} ft²`],
+          ['Combined coverage above target', `${format(Math.max(0, purchased - target))} ft²`],
+        );
+
+        if (entries.length > 1) {
+          comparison = difference > 0
+            ? `One combined order uses ${format(difference)} fewer ${difference === 1 ? 'carton' : 'cartons'} if the same flooring can be shared between rooms.`
+            : 'Combined and separate orders use the same carton count with these inputs.';
+        }
+
+        if (price !== undefined) {
+          const sharedCost = combined * price;
+          const separateCost = separate * price;
+          if (!Number.isFinite(sharedCost) || !Number.isFinite(separateCost)) throw new Error('Check the carton price.');
+          costLines.push(
+            ['Flooring · one combined order', money.format(sharedCost)],
+            ['Flooring · room by room', money.format(separateCost)],
+          );
+
+          if (laborCost !== undefined) {
+            const subtotal = sharedCost + laborCost;
+            if (!Number.isFinite(subtotal)) throw new Error('Check the carton price and labor rate.');
+            costLines.push(
+              ['Labor on measured floor area', money.format(laborCost)],
+              ['Combined flooring and labor subtotal', money.format(subtotal)],
+            );
+          }
+        }
+      }
+
+      if (laborCost !== undefined && price === undefined) {
+        costLines.push(['Labor on measured floor area', money.format(laborCost)]);
+      }
+
+      text('total', total);
+      text('total-label', totalLabel);
+      text('comparison', comparison);
+      byId('comparison').hidden = !comparison;
+      byId('costs').hidden = costLines.length === 0;
+      writeList('quantities', lines);
+      writeList('cost-lines', costLines);
+      writeBreakdown(entries, counts);
+
+      result.hidden = breakdown.hidden = false;
+      empty.hidden = true;
+      text('status', `Estimate ready. ${total} ${totalLabel}.`);
+
+      const heading = byId('result-title');
+      if (heading.getBoundingClientRect().bottom > window.innerHeight) heading.focus();
+    } catch (failure) {
+      error.textContent = failure instanceof Error ? failure.message : 'Check your measurements and try again.';
+      error.hidden = false;
+    }
+  }
+
+  add.addEventListener('click', () => {
+    addRoom(true);
+    invalidate();
+  });
+
+  form.addEventListener('input', invalidate);
+  form.addEventListener('change', invalidate);
+  form.addEventListener('submit', (event) => {
+    event.preventDefault();
+    calculate();
+  });
+
+  form.addEventListener('reset', () => {
+    queueMicrotask(() => {
+      rooms.replaceChildren();
+      addRoom();
+      pricing.open = false;
+      invalidate();
+      empty.textContent = initial;
+    });
+  });
+
+  byId('example').addEventListener('click', () => {
+    form.reset();
+
+    queueMicrotask(() => {
+      const first = rooms.querySelector('.room')!;
+      const second = addRoom();
+
+      for (const [index, row] of [first, second].entries()) {
+        field(row, 'label').value = `Example room ${index + 1}`;
+        field(row, 'length').value = '10';
+        field(row, 'width').value = '9';
+      }
+
+      field(form, 'coverage').value = '22';
+      field(form, 'waste').value = '10';
+      calculate();
+    });
+  });
+
+  byId('print').addEventListener('click', () => window.print());
+  addRoom();
+</script>
+
+<style is:global>
+  :root {
+    --jm-ink: #1c2b23;
+    --jm-muted: #526056;
+    --jm-page: #f6f5ef;
+    --jm-line: #d7dbd0;
+    --jm-accent: #f0b366;
+    --jm-soft: #eef2e9;
+    --jm-radius: 14px;
+  }
+
+  *, *::before, *::after { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  body { margin: 0; background: var(--jm-page); color: var(--jm-ink); font: 16px/1.55 system-ui, sans-serif; }
+  h1, h2, h3, p, dl { margin: 0; }
+  h1, h2, h3 { line-height: 1.12; letter-spacing: -.035em; }
+  h2 { font-size: clamp(1.5rem, 2.8vw, 2rem); }
+  a { color: inherit; text-underline-offset: .2em; }
+  button, input, select { font: inherit; }
+  button, summary { cursor: pointer; }
+  :focus-visible { outline: 3px solid #a24913; outline-offset: 3px; }
+
+  .wrap { width: min(calc(100% - 2rem), 1160px); margin-inline: auto; }
+  .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+
+  nav a:hover, nav a[aria-current="page"] { text-decoration: underline; }
+
+  .layout, .guide { display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr); align-items: start; gap: 1.2rem; }
+  .panel { min-width: 0; padding: clamp(1rem, 3vw, 1.75rem); border: 1px solid var(--jm-line); border-radius: var(--jm-radius); background: #fff; box-shadow: 0 4px 12px #1c2b2309; }
+  .panel-heading { display: flex; justify-content: space-between; flex-wrap: wrap; gap: .6rem 1rem; margin-bottom: 1rem; }
+  .hint { margin-top: .5rem; color: var(--jm-muted); font-size: .88rem; }
+  fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
+  legend { margin-bottom: .5rem; padding: 0; font-weight: 750; }
+  .room { margin-bottom: .85rem; padding: .6rem .85rem .85rem; border: 1px solid var(--jm-line); border-radius: 8px; background: var(--jm-soft); }
+  .room legend { padding-inline: .3rem; }
+  .room .text-button { margin-top: .4rem; }
+  .fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .75rem; }
+  label { display: block; min-width: 0; font-size: .88rem; font-weight: 650; }
+  input, select { display: block; width: 100%; min-width: 0; min-height: 44px; margin-top: .3rem; padding: .53rem .65rem; border: 1px solid #8c998e; border-radius: 6px; background: #fff; color: var(--jm-ink); }
+  .form-section, #pricing { margin-top: 1.2rem; padding-top: .75rem; border-top: 1px solid var(--jm-line); }
+  #pricing .fields { margin-top: .7rem; }
+  summary { font-weight: 700; }
+
+  .actions { display: flex; flex-wrap: wrap; gap: .6rem; margin-top: 1.15rem; }
+  .primary, .secondary, .text-button { display: inline-flex; align-items: center; gap: .3rem; min-height: 42px; padding: .5rem .85rem; border-radius: 6px; font-weight: 750; }
+  .primary { border: 1px solid var(--jm-ink); background: var(--jm-ink); color: #fff; }
+  .primary:hover { background: #344c3d; }
+  .secondary { border: 1px solid #829386; background: #fff; color: var(--jm-ink); text-decoration: none; }
+  .secondary:hover { background: var(--jm-soft); }
+  .text-button { border: 0; background: transparent; color: #31533f; text-decoration: underline; align-self: flex-start; }
+  .error { margin-top: .8rem; padding: .65rem .75rem; background: #fceee5; color: #782f17; border-radius: 6px; }
+
+  .result-panel { border-top: 5px solid var(--jm-accent); }
+  .headline { display: flex; align-items: baseline; flex-wrap: wrap; gap: .45rem; padding-block: .75rem; font-weight: 700; }
+  .headline strong { font-size: clamp(2.3rem, 5vw, 3.6rem); letter-spacing: -.07em; line-height: 1; overflow-wrap: anywhere; }
+  .results > div { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: .5rem; border-top: 1px solid var(--jm-line); padding-block: .55rem; font-size: .9rem; }
+  .results dt { color: var(--jm-muted); }
+  .results dd { margin: 0; text-align: right; font-weight: 700; overflow-wrap: anywhere; }
+  .comparison { margin-top: .55rem; padding: .55rem .7rem; border-radius: 6px; background: var(--jm-soft); }
+  .costs h3 { margin-block: 1rem .45rem; }
+  .privacy { margin-top: 1rem; }
+  .breakdown { grid-column: 1 / -1; }
+  .table-scroll { overflow-x: auto; margin-top: .7rem; }
+  table { width: 100%; border-collapse: collapse; font-size: .9rem; font-variant-numeric: tabular-nums; }
+  caption { padding-bottom: .4rem; text-align: left; color: var(--jm-muted); }
+  th, td { padding: .6rem; border-bottom: 1px solid var(--jm-line); text-align: left; }
+  thead th { background: var(--jm-soft); }
+
+  .guide { padding-block: clamp(2.75rem, 8vw, 5rem); }
+  .guide ol { padding-left: 1.3rem; }
+  .guide li { margin-block: .55rem; }
+  .example-card { padding: 1.2rem; border: 1px solid var(--jm-line); border-radius: var(--jm-radius); background: var(--jm-soft); }
+  .example-card p, .faq p, .related p { margin-top: .65rem; }
+  .faq { padding-bottom: clamp(2rem, 6vw, 4rem); }
+  .faq h2 { margin-bottom: .55rem; }
+  .faq details { border-bottom: 1px solid var(--jm-line); padding-block: .8rem; }
+  .faq p { max-width: 70ch; }
+  .related { padding-bottom: clamp(2rem, 5vw, 3rem); }
+
+  @media (max-width: 760px) {
+    .layout, .guide { grid-template-columns: 1fr; }
+  }
+
+  @media (max-width: 430px) {
+    .fields { grid-template-columns: 1fr; }
+
+  }
+
+  @media print {
+    body { background: #fff; }
+    .site-header, .site-footer, .skip, .jm-hero, form, .guide, .faq, .related, .result-actions, .privacy { display: none; }
+    .layout { display: block; width: 100%; margin: 0; }
+    .panel { padding: .6rem 0; border: 0; box-shadow: none; }
+    .table-scroll { overflow: visible; }
+    tr { break-inside: avoid; }
+  }
+</style>

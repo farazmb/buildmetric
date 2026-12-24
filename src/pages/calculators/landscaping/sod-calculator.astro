@@ -1,0 +1,666 @@
+---
+import Layout from '../../../layouts/Layout.astro';
+import LoadExample from '../../../components/LoadExample.astro';
+import { calculatorHref, calculators } from '../../../lib/calculators';
+
+const title = "Sod Calculator: Square Feet, Pallets & Cost | Jobsite Math";
+
+const description =
+  "Calculate how much sod you need. Measure lawn sections, subtract patios and beds, and compare the cost of whole pallets, rolls, slabs, or a mixed order.";
+
+const shapeFields = [
+  { value: "rectangle", label: "Rectangle", fields: ["Length (ft)", "Width (ft)"] },
+  { value: "triangle", label: "Triangle", fields: ["Base (ft)", "Perpendicular height (ft)"] },
+  { value: "circle", label: "Circle", fields: ["Diameter (ft)"] },
+  { value: "known", label: "Known square footage", fields: ["Area (sq ft)"] },
+];
+---
+
+<Layout current="sod" heading={"Sod Calculator"} intro={"Measure your lawn, subtract areas you won’t sod, and compare pallets, rolls, and slabs."} {title} {description}>
+  <div class="wrap worksheet jm-worksheet" id="calculator" tabindex="-1">
+    <form id="sod-form" class="card jm-card" aria-labelledby="form-title">
+      <div class="panel-heading">
+        <div>
+          <h2 id="form-title">Measure your lawn</h2>
+          <p class="muted">Measure sections that don’t overlap. Deduct any patio, path, or bed included in those measurements.</p>
+        </div>
+        <LoadExample id="load-example" disabled />
+      </div>
+
+      <div id="sections"></div>
+      <div class="actions">
+        <button type="button" class="button secondary" id="add-section" disabled>+ Add lawn section</button>
+        <button type="button" class="button secondary" id="add-deduction" disabled>+ Subtract an area</button>
+      </div>
+
+      <fieldset class="form-section">
+        <legend>Cutting allowance</legend>
+        <label for="waste">
+          Extra sod (%)
+          <input id="waste" type="number" inputmode="decimal" min="0" max="100" step="any" value="5" required aria-describedby="waste-help" />
+        </label>
+        <p id="waste-help" class="hint">The worksheet starts at 5%. Adjust it for the cuts and offcuts you expect around edges and curves.</p>
+      </fieldset>
+
+      <fieldset class="form-section">
+        <legend>Supplier coverage and prices</legend>
+        <p class="hint" id="supplier-help">Use the coverage on your supplier’s quote. Leave coverage blank if you only need square feet or square yards. Prices are optional.</p>
+        <div class="fields">
+          <label for="pallet-area">
+            Square feet per pallet
+            <input id="pallet-area" type="number" inputmode="decimal" min="0.01" max="100000" step="any" placeholder="e.g. 450" aria-describedby="supplier-help" />
+          </label>
+          <label for="pallet-price">
+            Price per pallet (USD)
+            <input id="pallet-price" type="number" inputmode="decimal" min="0" max="100000" step="0.01" placeholder="e.g. 225.00" />
+          </label>
+          <label for="piece-area">
+            Square feet per roll or slab
+            <input id="piece-area" type="number" inputmode="decimal" min="0.01" max="100000" step="any" placeholder="e.g. 10" aria-describedby="supplier-help" />
+          </label>
+          <label for="piece-price">
+            Price per roll or slab (USD)
+            <input id="piece-price" type="number" inputmode="decimal" min="0" max="100000" step="0.01" placeholder="e.g. 5.25" />
+          </label>
+        </div>
+      </fieldset>
+
+      <p id="form-error" class="error" role="alert" hidden></p>
+      <div class="actions">
+        <button type="submit" class="button primary" id="calculate" disabled>Calculate sod</button>
+        <button type="reset" class="button plain" id="reset" disabled>Reset</button>
+      </div>
+      <noscript><p>Enable JavaScript to use the worksheet, or follow the manual formulas below.</p></noscript>
+    </form>
+
+    <aside class="card jm-card result-card" id="results" aria-labelledby="results-title" tabindex="-1">
+      <h2 id="results-title">Your sod estimate</h2>
+      <p id="result-placeholder" class="muted">Enter your lawn measurements to see how much sod to order.</p>
+
+      <div id="result-details" hidden>
+        <div class="quantity">
+          <span>Target coverage with allowance</span>
+          <strong id="order-area"></strong>
+          <span id="order-yards"></span>
+        </div>
+
+        <dl class="totals">
+          <div><dt>Measured lawn sections</dt><dd id="gross-area"></dd></div>
+          <div><dt>Area deducted</dt><dd id="deducted-area"></dd></div>
+          <div><dt>Net lawn area</dt><dd id="net-area"></dd></div>
+          <div><dt>Extra sod allowance</dt><dd id="allowance-result"></dd></div>
+        </dl>
+
+        <section id="order-comparison" aria-labelledby="comparison-title" hidden>
+          <h3 id="comparison-title">Compare purchase options</h3>
+          <div id="orders" class="orders"></div>
+          <p class="hint comparison-note">Surplus is coverage above your target, after the allowance. Prices cover sod materials. Check whether your supplier sells individual pieces.</p>
+        </section>
+
+        <p id="area-only" class="hint" hidden>Add pallet or piece coverage to see whole purchase quantities.</p>
+        <button type="button" class="button secondary" id="print-result">Print estimate</button>
+      </div>
+    </aside>
+  </div>
+
+  <div class="wrap guide">
+    <section class="card content" id="method" aria-labelledby="method-title">
+      <h2 id="method-title">How to calculate how much sod you need</h2>
+
+      <h3>Measure the lawn and subtract areas you’ll leave uncovered</h3>
+      <p>Split an L-shaped lawn into rectangles. Use triangles for angled edges and circles for round sections or planting beds. For a triangle, measure the height perpendicular to the base. Measure a circle straight across its center to get the diameter.</p>
+      <ul class="formulas">
+        <li><strong>Rectangle:</strong> length × width</li>
+        <li><strong>Triangle:</strong> base × perpendicular height ÷ 2</li>
+        <li><strong>Circle:</strong> π × (diameter ÷ 2)²</li>
+        <li><strong>Net lawn area:</strong> total lawn sections − total deductions</li>
+      </ul>
+      <p>Use feet for every dimension to get square feet. On a slope, measure along the ground where the sod will lie. Deduct a bed or patio only where it was included in the lawn measurement.</p>
+
+      <h3>Add a cutting allowance and convert to square yards</h3>
+      <p>Multiply net lawn area by <strong>1 + allowance percentage ÷ 100</strong>. For a supplier quoting in square yards, divide the result by <strong>9</strong>. Keep the fractional area until you know how the supplier rounds orders.</p>
+
+      <h3>Convert the target area to pallets, rolls, or slabs</h3>
+      <p>Divide the target by the square feet per pallet or piece and round up to the next whole unit. For a mixed order, start with the number of full pallets that fit within the target, then round up enough individual pieces to cover the remainder.</p>
+      <p>Ask the supplier for the coverage of the product you’re buying. For the same lawn, a 450-square-foot pallet and a 500-square-foot pallet can produce different order quantities. Compare total material cost and surplus across the formats your supplier offers.</p>
+    </section>
+
+    <section class="card content" id="example" aria-labelledby="example-title">
+      <h2 id="example-title">Sod estimate for an irregular lawn</h2>
+      <p>Start with a 30 × 24 ft rectangle (720 sq ft) and a triangular extension with a 16 ft base and a 12 ft perpendicular height (96 sq ft). Subtract a 4 ft diameter planting bed (about 12.57 sq ft). The net lawn is <strong>803.43 sq ft</strong>. With 5% extra, the target is <strong>843.61 sq ft</strong>, or about <strong>93.73 sq yd</strong>.</p>
+      <p>With 450 sq ft per pallet at $225 and 10 sq ft per roll at $5.25, the same lawn has three possible orders:</p>
+      <div class="table-scroll" tabindex="0" role="region" aria-label="Example sod order comparison">
+        <table>
+          <caption>Example purchase quantities and material costs</caption>
+          <thead>
+            <tr><th scope="col">Order</th><th scope="col">Coverage</th><th scope="col">Materials</th></tr>
+          </thead>
+          <tbody>
+            <tr><th scope="row">2 pallets</th><td>900 sq ft</td><td>$450.00</td></tr>
+            <tr><th scope="row">85 rolls</th><td>850 sq ft</td><td>$446.25</td></tr>
+            <tr><th scope="row">1 pallet + 40 rolls</th><td>850 sq ft</td><td>$435.00</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="next-tools">
+        <h3>Estimate the other landscape materials</h3>
+        <p>Use the net lawn area and the planned soil depth in the <a href={calculatorHref('topsoil')}>{calculators.topsoil.label}</a> to estimate soil volume.</p>
+        <p>Use the area of the beds you deducted from the lawn in the <a href={calculatorHref('mulch')}>{calculators.mulch.label}</a>.</p>
+      </div>
+    </section>
+
+    <section class="card content" id="faq" aria-labelledby="faq-title">
+      <h2 id="faq-title">Sod calculator questions</h2>
+
+      <details>
+        <summary>How many square feet are on a pallet of sod?</summary>
+        <p>It varies by supplier. A pallet might cover 450 or 500 sq ft, and some suppliers sell other sizes. Get the listed coverage for the grass and package you plan to buy.</p>
+      </details>
+
+      <details>
+        <summary>How many pallets do I need for 1,000 square feet?</summary>
+        <p>At 450 sq ft per pallet, buy 3 full pallets. At 500 sq ft per pallet, 2 pallets cover exactly 1,000 sq ft before adding any allowance. With 5% extra, the target becomes 1,050 sq ft, so at the 500 sq ft size you could buy 2 pallets plus 50 sq ft in pieces if your supplier sells them individually.</p>
+      </details>
+
+      <details>
+        <summary>How many rolls of sod do I need?</summary>
+        <p>Divide the target square footage by the coverage of a single roll and round up. For example, a 525 sq ft target takes 53 rolls at 10 sq ft per roll, or 105 rolls at 5 sq ft per roll.</p>
+      </details>
+
+      <details>
+        <summary>How much extra sod should I order?</summary>
+        <p>Use an allowance that suits the layout. The worksheet starts at 5%. Curves, islands, short sections, and angled boundaries can create more unusable offcuts than a simple rectangle.</p>
+      </details>
+
+      <details>
+        <summary>How do I estimate the cost of sod?</summary>
+        <p>Multiply the number of pallets or pieces you’ll buy by the supplier’s unit price. For a mixed order, add the two subtotals. Use the supplier’s quote for delivery, labor, site preparation, and tax.</p>
+      </details>
+    </section>
+
+    <section class="card content" aria-labelledby="sources-title">
+      <h2 id="sources-title">Measurement and coverage references</h2>
+      <ul>
+        <li><a href="https://extension.psu.edu/lawn-establishment">Penn State Extension lawn measurement and deductions</a></li>
+          <li><a href="https://extension.msstate.edu/sites/default/files/publications/publications/p2951_web.pdf#page=2">Mississippi State Extension sod ordering and area units</a></li>
+        <li><a href="https://sodsolutions.com/sod-university/square-feet-per-pallet/">Sod Solutions pallet, slab, and roll coverage examples</a></li>
+      </ul>
+    </section>
+  </div>
+
+  <template id="section-template">
+    <fieldset class="area" data-section>
+      <legend data-section-label>Area</legend>
+      <label>
+        Shape or measurement method
+        <select data-shape>
+          {shapeFields.map(({ value, label }) => <option value={value}>{label}</option>)}
+        </select>
+      </label>
+
+      {shapeFields.map(({ value, label, fields }) => (
+        <fieldset class="measurement" data-shape-fields={value} hidden disabled>
+          <legend class="sr-only">{label} measurements</legend>
+          <div class="fields">
+            {fields.map((field) => (
+              <label>
+                {field}
+                <input
+                  type="number"
+                  inputmode="decimal"
+                  min="0.001"
+                  max={value === "known" ? 100000000 : 10000}
+                  step="any"
+                  data-dimension
+                  required
+                />
+              </label>
+            ))}
+          </div>
+        </fieldset>
+      ))}
+
+      <button type="button" class="button plain remove" data-remove>Remove area</button>
+    </fieldset>
+  </template>
+
+  <template id="order-template">
+    <article class="order">
+      <h4 data-order-title></h4>
+      <p class="order-count" data-order-count></p>
+      <dl class="order-facts">
+        <div><dt>Coverage</dt><dd data-order-coverage></dd></div>
+        <div><dt>Surplus</dt><dd data-order-surplus></dd></div>
+        <div><dt>Materials</dt><dd data-order-cost></dd></div>
+      </dl>
+    </article>
+  </template>
+</Layout>
+
+<script>
+      const form = document.querySelector<HTMLFormElement>("#sod-form")!;
+      const sections = document.querySelector<HTMLDivElement>("#sections")!;
+      const sectionTemplate = document.querySelector<HTMLTemplateElement>("#section-template")!;
+      const orderTemplate = document.querySelector<HTMLTemplateElement>("#order-template")!;
+      const exampleButton = document.querySelector<HTMLButtonElement>("#load-example")!;
+      const addSection = document.querySelector<HTMLButtonElement>("#add-section")!;
+      const addDeduction = document.querySelector<HTMLButtonElement>("#add-deduction")!;
+      const calculate = document.querySelector<HTMLButtonElement>("#calculate")!;
+      const reset = document.querySelector<HTMLButtonElement>("#reset")!;
+      const formError = document.querySelector<HTMLParagraphElement>("#form-error")!;
+      const results = document.querySelector<HTMLElement>("#results")!;
+      const placeholder = document.querySelector<HTMLParagraphElement>("#result-placeholder")!;
+      const details = document.querySelector<HTMLDivElement>("#result-details")!;
+      const comparison = document.querySelector<HTMLElement>("#order-comparison")!;
+      const orders = document.querySelector<HTMLDivElement>("#orders")!;
+      const areaOnly = document.querySelector<HTMLParagraphElement>("#area-only")!;
+
+      const decimal = new Intl.NumberFormat("en-US", { maximumFractionDigits: 2 });
+      const integer = new Intl.NumberFormat("en-US", { maximumFractionDigits: 0 });
+      const currency = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" });
+
+      function readNumber(id: string) {
+        const input = document.getElementById(id) as HTMLInputElement;
+        return input.value === "" ? undefined : input.valueAsNumber;
+      }
+
+      function setText(id: string, text: string) {
+        document.getElementById(id)!.textContent = text;
+      }
+
+      function areaText(value: number, unit = "sq ft") {
+        return value > 0 && value < 0.01
+          ? `< 0.01 ${unit}`
+          : `${decimal.format(value)} ${unit}`;
+      }
+
+      function clearResult(message = "Enter your lawn measurements to see how much sod to order.") {
+        formError.hidden = true;
+        formError.textContent = "";
+        details.hidden = true;
+        placeholder.hidden = false;
+        placeholder.textContent = message;
+      }
+
+      function sectionRows() {
+        return Array.from(sections.querySelectorAll<HTMLFieldSetElement>("[data-section]"));
+      }
+
+      function labelSections() {
+        const rows = sectionRows();
+        const lawnCount = rows.filter((row) => row.dataset.kind === "lawn").length;
+        let lawn = 0;
+        let deduction = 0;
+
+        for (const row of rows) {
+          const isLawn = row.dataset.kind === "lawn";
+          const label = isLawn ? `Lawn section ${++lawn}` : `Deduction ${++deduction}`;
+          row.querySelector("[data-section-label]")!.textContent = label;
+          const remove = row.querySelector<HTMLButtonElement>("[data-remove]")!;
+          remove.hidden = isLawn && lawnCount === 1;
+          remove.setAttribute("aria-label", `Remove ${label.toLowerCase()}`);
+        }
+      }
+
+      function addArea(kind: "lawn" | "deduction", focus = false) {
+        const row = sectionTemplate.content.firstElementChild!.cloneNode(true) as HTMLFieldSetElement;
+        row.dataset.kind = kind;
+        const shape = row.querySelector<HTMLSelectElement>("[data-shape]")!;
+        const groups = row.querySelectorAll<HTMLFieldSetElement>("[data-shape-fields]");
+
+        function syncShape() {
+          for (const group of groups) {
+            const active = group.dataset.shapeFields === shape.value;
+            group.hidden = !active;
+            group.disabled = !active;
+          }
+        }
+
+        shape.addEventListener("change", syncShape);
+        row.querySelector<HTMLButtonElement>("[data-remove]")!.addEventListener("click", () => {
+          row.remove();
+          labelSections();
+          clearResult();
+          (kind === "lawn" ? addSection : addDeduction).focus();
+        });
+
+        sections.append(row);
+        syncShape();
+        labelSections();
+
+        if (focus) {
+          clearResult();
+          shape.focus();
+        }
+        return row;
+      }
+
+      function measure(row: HTMLFieldSetElement) {
+        const shape = row.querySelector<HTMLSelectElement>("[data-shape]")!.value;
+        const inputs = row.querySelectorAll<HTMLInputElement>("[data-shape-fields]:not([disabled]) [data-dimension]");
+        const first = inputs[0].valueAsNumber;
+        switch (shape) {
+          case "rectangle":
+            return first * inputs[1].valueAsNumber;
+          case "triangle":
+            return first * inputs[1].valueAsNumber / 2;
+          case "circle":
+            return Math.PI * (first / 2) ** 2;
+          default:
+            return first;
+        }
+      }
+
+      function unitRatio(area: number, coverage: number) {
+        const ratio = area / coverage;
+        const nearest = Math.round(ratio);
+        const tolerance = ratio * Number.EPSILON * 4;
+        // Keep exact whole-unit results stable across decimal arithmetic.
+        return nearest > 0 && Math.abs(ratio - nearest) <= tolerance ? nearest : ratio;
+      }
+
+      function unitsText(count: number, singular: string, plural: string) {
+        return `${integer.format(count)} ${count === 1 ? singular : plural}`;
+      }
+
+      type SupplierUnit = { area?: number; price?: number };
+
+      function addOrder(
+        label: string,
+        target: number,
+        pallets: number,
+        pieces: number,
+        pallet: SupplierUnit,
+        piece: SupplierUnit,
+      ) {
+        const order = orderTemplate.content.firstElementChild!.cloneNode(true) as HTMLElement;
+        const quantity = [
+          pallets ? unitsText(pallets, "pallet", "pallets") : "",
+          pieces ? unitsText(pieces, "piece", "pieces") : "",
+        ].filter(Boolean).join(" + ");
+        const coverage = pallets * (pallet.area ?? 0) + pieces * (piece.area ?? 0);
+        const hasPrices = (!pallets || pallet.price !== undefined) && (!pieces || piece.price !== undefined);
+        const cents = pallets * Math.round((pallet.price ?? 0) * 100)
+          + pieces * Math.round((piece.price ?? 0) * 100);
+
+        order.querySelector("[data-order-title]")!.textContent = label;
+        order.querySelector("[data-order-count]")!.textContent = quantity;
+        order.querySelector("[data-order-coverage]")!.textContent = areaText(coverage);
+        order.querySelector("[data-order-surplus]")!.textContent = areaText(Math.max(0, coverage - target));
+        order.querySelector("[data-order-cost]")!.textContent = hasPrices
+          ? (Number.isSafeInteger(cents) ? currency.format(cents / 100) : "Exceeds estimate range")
+          : "Add unit price";
+
+        orders.append(order);
+      }
+
+      function compareOrders(target: number) {
+        const pallet = { area: readNumber("pallet-area"), price: readNumber("pallet-price") };
+        const piece = { area: readNumber("piece-area"), price: readNumber("piece-price") };
+        orders.replaceChildren();
+
+        if (pallet.area !== undefined) {
+          const ratio = unitRatio(target, pallet.area);
+          addOrder("Full pallets", target, Math.ceil(ratio), 0, pallet, piece);
+
+          const fullPallets = Math.floor(ratio);
+          if (piece.area !== undefined && fullPallets > 0 && !Number.isInteger(ratio)) {
+            const remainder = target - fullPallets * pallet.area;
+            const pieces = Math.ceil(unitRatio(remainder, piece.area));
+            addOrder("Pallets + individual pieces", target, fullPallets, pieces, pallet, piece);
+          }
+        }
+
+        if (piece.area !== undefined) {
+          const pieces = Math.ceil(unitRatio(target, piece.area));
+          addOrder("Individual rolls or slabs", target, 0, pieces, pallet, piece);
+        }
+
+        comparison.hidden = orders.childElementCount === 0;
+        areaOnly.hidden = !comparison.hidden;
+      }
+
+      form.addEventListener("submit", (event) => {
+        event.preventDefault();
+        clearResult();
+
+        let gross = 0;
+        let deducted = 0;
+        const rows = sectionRows();
+
+        for (const row of rows) {
+          const area = measure(row);
+          if (row.dataset.kind === "lawn") gross += area;
+          else deducted += area;
+        }
+
+        const net = gross - deducted;
+        if (net <= 0) {
+          formError.textContent = "Deductions must be smaller than the total lawn area. Check the sections you added and subtracted.";
+          formError.hidden = false;
+          const field = sections.querySelector<HTMLInputElement>(
+            '[data-kind="deduction"] [data-shape-fields]:not([disabled]) input',
+          );
+          field?.focus();
+          return;
+        }
+
+        const allowance = readNumber("waste")!;
+        const target = net * (1 + allowance / 100);
+
+        setText("gross-area", areaText(gross));
+        setText("deducted-area", areaText(deducted));
+        setText("net-area", areaText(net));
+        setText("allowance-result", `${decimal.format(allowance)}%`);
+        setText("order-area", areaText(target));
+        setText("order-yards", areaText(target / 9, "sq yd"));
+
+        compareOrders(target);
+        placeholder.hidden = true;
+        details.hidden = false;
+        results.focus();
+      });
+
+      form.addEventListener("input", () => clearResult("Calculate again to apply your changes."));
+      form.addEventListener("reset", () => {
+        window.setTimeout(() => {
+          sections.replaceChildren();
+          addArea("lawn");
+          clearResult();
+        }, 0);
+      });
+
+      addSection.addEventListener("click", () => addArea("lawn", true));
+      addDeduction.addEventListener("click", () => addArea("deduction", true));
+      exampleButton.addEventListener("click", () => {
+        sections.replaceChildren();
+
+        const sample = [
+          { kind: "lawn", shape: "rectangle", dimensions: ["30", "24"] },
+          { kind: "lawn", shape: "triangle", dimensions: ["16", "12"] },
+          { kind: "deduction", shape: "circle", dimensions: ["4"] },
+        ] as const;
+        for (const { kind, shape, dimensions } of sample) {
+          const row = addArea(kind);
+          const select = row.querySelector<HTMLSelectElement>("[data-shape]")!;
+          select.value = shape;
+          select.dispatchEvent(new Event("change"));
+          row.querySelectorAll<HTMLInputElement>("[data-shape-fields]:not([disabled]) [data-dimension]")
+            .forEach((input, index) => { input.value = dimensions[index]; });
+        }
+
+        for (const [id, value] of Object.entries({
+          "waste": "5",
+          "pallet-area": "450",
+          "pallet-price": "225",
+          "piece-area": "10",
+          "piece-price": "5.25",
+        })) {
+          form.querySelector<HTMLInputElement>(`#${id}`)!.value = value;
+        }
+        form.requestSubmit();
+      });
+      document.getElementById("print-result")!.addEventListener("click", () => window.print());
+
+      addArea("lawn");
+      addSection.disabled = false;
+      addDeduction.disabled = false;
+      calculate.disabled = false;
+      reset.disabled = false;
+      exampleButton.disabled = false;
+    </script>
+
+    <style>
+      :global(*) { box-sizing: border-box; }
+      :global(html) { background: #f6f5ef; color-scheme: light; scroll-padding-top: 1rem; }
+      :global(body) {
+        margin: 0;
+        color: #202c24;
+        font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+        line-height: 1.6;
+      }
+      :global([hidden]) { display: none !important; }
+      :global(:focus-visible) { outline: 3px solid #9d5515; outline-offset: 3px; }
+
+      a { color: #28533a; text-underline-offset: 0.19em; }
+      .wrap { width: min(100% - 2rem, 72rem); margin-inline: auto; }
+
+      .worksheet {
+        display: grid;
+        grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr);
+        align-items: start;
+        gap: 1.25rem;
+        margin-block: 1.4rem;
+      }
+      .card {
+        min-width: 0;
+        padding: clamp(1rem, 3vw, 1.65rem);
+        border: 1px solid #dce1d8;
+        border-radius: 1rem;
+        background: #fff;
+        box-shadow: 0 0.35rem 1.1rem #1c2b2309;
+      }
+      h2, h3, h4, legend { line-height: 1.25; font-weight: 800; }
+      h2 { margin: 0 0 0.7rem; font-size: clamp(1.32rem, 3vw, 1.65rem); }
+      h3 { margin: 0 0 0.4rem; font-size: 1.12rem; }
+      p { margin: 0 0 0.85rem; }
+      .muted, .hint { color: #48564c; }
+      .hint { font-size: 0.91rem; }
+      fieldset { min-width: 0; padding: 0; margin: 0; border: 0; }
+      .form-section { margin-top: 1.35rem; padding-top: 0.4rem; }
+      .form-section legend { font-size: 1.12rem; }
+      .form-section label + .hint { margin: 0.45rem 0 0; }
+
+      #sections { display: grid; gap: 0.8rem; }
+      .area { padding: 0.65rem 0.85rem; border: 1px solid #dce1d8; border-radius: 0.7rem; background: #f6f7f3; }
+      .area[data-kind="deduction"] { border-color: #d9c6b2; background: #fbf6f0; }
+      .area > legend { padding-inline: 0.35rem; }
+      .measurement { margin-top: 0.65rem; }
+      .fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.7rem; }
+      label { display: block; font-size: 0.92rem; font-weight: 700; }
+      input, select {
+        display: block;
+        width: 100%;
+        min-width: 0;
+        min-height: 2.75rem;
+        margin-top: 0.3rem;
+        padding: 0.5rem 0.6rem;
+        border: 1px solid #8a988d;
+        border-radius: 0.55rem;
+        color: inherit;
+        background: #fff;
+        font: inherit;
+        font-size: 1rem;
+        font-weight: 500;
+      }
+
+      .actions { display: flex; flex-wrap: wrap; gap: 0.55rem; margin-top: 0.9rem; }
+      .button {
+        min-height: 2.75rem;
+        padding: 0.5rem 0.85rem;
+        border: 1px solid transparent;
+        border-radius: 0.55rem;
+        font: inherit;
+        font-weight: 750;
+        cursor: pointer;
+      }
+      .button:disabled { opacity: 0.55; cursor: default; }
+      .primary { background: #1c2b23; color: #fff; }
+      .primary:hover:not(:disabled) { background: #2d4938; }
+      .secondary { border-color: #aebcaf; color: #24442f; background: #f6f7f3; }
+      .plain { color: #274b34; background: transparent; }
+      .secondary:hover:not(:disabled), .plain:hover:not(:disabled) { background: #e8eee7; }
+      .remove { margin-top: 0.3rem; padding-inline: 0.4rem; font-size: 0.88rem; }
+      .error { margin-top: 0.9rem; padding: 0.65rem 0.8rem; border-left: 3px solid #a22d23; background: #fceeea; color: #7c261d; }
+
+      .result-card { border-top: 0.24rem solid #f0b366; }
+      .quantity { padding: 0.8rem 1rem; border-radius: 0.65rem; background: #f0b366; overflow-wrap: anywhere; }
+      .quantity strong {
+        display: block;
+        padding-block: 0.15rem;
+        font-size: clamp(1.75rem, 5vw, 2.7rem);
+        letter-spacing: -0.045em;
+        line-height: 1.12;
+      }
+      .quantity span { font-weight: 700; }
+      .totals { margin: 0.6rem 0 0.95rem; }
+      .totals > div, .order-facts > div {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) minmax(0, 0.85fr);
+        gap: 0.5rem;
+      }
+      .totals > div { padding-block: 0.4rem; border-bottom: 1px solid #e1e6df; }
+      .totals dd, .order-facts dd { margin: 0; text-align: right; font-weight: 700; overflow-wrap: anywhere; }
+      .orders { display: grid; gap: 0.5rem; }
+      .order { border: 1px solid #dce1d8; padding: 0.6rem 0.75rem; border-radius: 0.6rem; background: #f6f7f3; }
+      .order h4 { margin: 0; font-size: 0.9rem; color: #48564c; }
+      .order-count { margin: 0.12rem 0 0.35rem; font-weight: 800; }
+      .order-facts { margin: 0; font-size: 0.88rem; }
+      .comparison-note { margin-top: 0.55rem; }
+
+      .guide { display: grid; gap: 1rem; margin-block: 0 2.5rem; }
+      .content h3 { margin-top: 1.1rem; }
+      .content > :last-child { margin-bottom: 0; }
+      .formulas, .next-tools { border-left: 3px solid #bf7633; background: #f6f5ef; border-radius: 0 0.5rem 0.5rem 0; }
+      .formulas { padding: 0.7rem 0.9rem 0.7rem 2rem; }
+      .next-tools { margin-top: 1rem; padding: 0.75rem 0.9rem; }
+      .next-tools h3 { margin-top: 0; }
+      .next-tools p:last-child { margin-bottom: 0; }
+      .table-scroll { overflow-x: auto; }
+      table { width: 100%; min-width: 23rem; border-collapse: collapse; }
+      caption { text-align: left; padding-bottom: 0.35rem; color: #48564c; font-size: 0.9rem; }
+      th, td { text-align: left; padding: 0.5rem 0.65rem; border-bottom: 1px solid #dce1d8; }
+      thead { background: #eef2e9; }
+      .content details { border-top: 1px solid #dce1d8; padding-block: 0.65rem; }
+      .content details p { margin: 0.4rem 0 0; }
+      summary { cursor: pointer; font-weight: 750; }
+
+      .sr-only {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        padding: 0;
+        margin: -1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+        white-space: nowrap;
+      }
+
+      @media (max-width: 49rem) {
+        .worksheet { grid-template-columns: minmax(0, 1fr); }
+      }
+
+      @media (max-width: 31rem) {
+        .fields { grid-template-columns: minmax(0, 1fr); }
+      }
+
+      @media print {
+        :global(html), :global(body) { background: #fff; }
+        .site-header, .jm-breadcrumb, .site-footer, .skip, form, .guide, #print-result { display: none !important; }
+        .wrap { width: 100%; }
+        .worksheet { display: block; margin: 0; }
+        .result-card { border: 0; padding: 0; box-shadow: none; }
+        .quantity, .order { border: 1px solid #777; background: #fff; break-inside: avoid; }
+      }
+    </style>

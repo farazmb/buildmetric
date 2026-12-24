@@ -1,0 +1,439 @@
+---
+import Layout from '../../../layouts/Layout.astro';
+import LoadExample from '../../../components/LoadExample.astro';
+import { calculatorHref } from '../../../lib/calculators';
+
+const title = 'Paver Calculator: Paver Count, Base & Bedding Sand | Jobsite Math';
+
+const description =
+  'Calculate how many pavers or packs you need for a patio or walkway. Estimate compacted base and bedding sand separately and print your material list.';
+---
+
+<Layout current="paver" heading={"Paver calculator"} intro={"Find out how many pavers you need and calculate the base and bedding sand for your patio or walkway."} {title} {description}>
+  <section class="wrap layout jm-worksheet" id="calculator" tabindex="-1" aria-labelledby="calc-title">
+    <form class="panel jm-card" id="paver-form" novalidate>
+      <div class="panel-heading">
+        <div>
+          <h2 id="calc-title">Measure your paving project</h2>
+          <p class="hint">Use one product and one set of layer depths per estimate.</p>
+        </div>
+        <LoadExample id="example" />
+      </div>
+
+      <fieldset>
+        <legend>Paved surface</legend>
+        <div class="fields">
+          <label>How will you enter the area?
+            <select name="mode" id="mode">
+              <option value="rectangle">Length × width</option>
+              <option value="known">Known square footage</option>
+            </select>
+          </label>
+          <label data-mode="rectangle">Length (ft)
+            <input name="length" type="number" min="0" step="any" />
+          </label>
+          <label data-mode="rectangle">Width (ft)
+            <input name="width" type="number" min="0" step="any" />
+          </label>
+          <label data-mode="known" hidden>Paved area (ft²)
+            <input name="area" type="number" min="0" step="any" disabled />
+          </label>
+        </div>
+        <p class="hint">For an irregular patio, add the measured areas of its nonoverlapping sections and enter the total.</p>
+      </fieldset>
+
+      <fieldset>
+        <legend>Paver order</legend>
+        <div class="fields">
+          <label>Purchase unit
+            <select name="unit" id="unit">
+              <option value="pack">Pack or pallet</option>
+              <option value="piece">Individual paver</option>
+            </select>
+          </label>
+          <label><span id="coverage-label">Installed coverage per pack (ft²)</span>
+            <input name="coverage" type="number" min="0" step="any" placeholder="Optional" aria-describedby="coverage-help" />
+          </label>
+          <label>Extra for cuts and spares (%)
+            <input name="waste" type="number" min="0" max="100" step="any" value="0" />
+          </label>
+          <label><span id="price-label">Price per pack ($)</span>
+            <input name="price" type="number" min="0" step="any" placeholder="Optional" />
+          </label>
+        </div>
+        <p class="hint" id="coverage-help">Use the manufacturer’s installed coverage for the same unit you’ll buy. Use pack coverage for mixed sizes or a repeating pattern.</p>
+      </fieldset>
+
+      <details id="layers">
+        <summary>Base and bedding sand</summary>
+        <div class="fields">
+          <label>Base footprint (ft²)
+            <input name="base-area" type="number" min="0" step="any" placeholder="Same as paved area" />
+          </label>
+          <label>Compacted base depth (in)
+            <input name="base-depth" type="number" min="0" step="any" value="0" />
+          </label>
+          <label>Bedding sand depth before compaction (in)
+            <input name="sand-depth" type="number" min="0" step="any" value="0" />
+          </label>
+          <label>Base volume lost during compaction (%)
+            <input name="base-loss" type="number" min="0" step="any" placeholder="Optional" />
+          </label>
+        </div>
+        <p class="hint">Use the depths specified for your project. A 20% volume loss means 80% of the loose base remains after compaction. Leave the loss blank to show the compacted base volume only. Bedding sand uses the paved footprint.</p>
+      </details>
+
+      <div class="actions">
+        <button class="primary" type="submit">Calculate pavers</button>
+        <button class="text-button" type="reset">Reset</button>
+      </div>
+      <p class="error" id="error" role="alert" hidden></p>
+      <noscript><p>Enable JavaScript to use the estimator. The formula and example are below.</p></noscript>
+    </form>
+
+    <aside class="panel jm-card result" aria-labelledby="result-title">
+      <h2 id="result-title" tabindex="-1">Your material estimate</h2>
+      <p class="hint" id="empty">Enter the size of your patio or walkway to get started.</p>
+
+      <div id="result" hidden>
+        <p class="headline"><strong id="total"></strong> <span id="total-label"></span></p>
+        <dl id="results" class="results"></dl>
+        <p class="hint">Quantities cover the layers entered. Price covers pavers only, before tax and delivery.</p>
+        <button class="secondary print-button" type="button" id="print">Print estimate</button>
+      </div>
+
+      <p class="hint privacy">Your measurements stay in this browser.</p>
+      <p class="sr-only" id="status" role="status"></p>
+    </aside>
+  </section>
+
+  <section class="wrap guide" id="method" aria-labelledby="method-title">
+    <div>
+      <h2 id="method-title">How many pavers do I need?</h2>
+      <ol>
+        <li><strong>Measure the paved area.</strong> Multiply length by width for a rectangle. For an irregular layout, add the area of each part.</li>
+        <li><strong>Add extra for cuts and spares.</strong> Multiply the paved area by 1 plus your extra percentage as a decimal. Divide by the installed coverage per unit and round up to whole units.</li>
+        <li><strong>Calculate base and bedding separately.</strong> Multiply each layer’s footprint in square feet by its depth in inches and divide by 12 for cubic feet. Divide cubic feet by 27 for cubic yards.</li>
+        <li><strong>Convert compacted base to loose volume when needed.</strong> Divide the compacted volume by the fraction expected to remain after compaction. Use a value from your supplier or project data.</li>
+      </ol>
+      <p>Use the product’s specified base and bedding system. See the <a href="https://www.cmha.org/resource/pav-tec-002/">Concrete Masonry &amp; Hardscapes Association installation guide</a> for the roles of base, bedding, and joint materials.</p>
+    </div>
+
+    <aside class="example-card">
+      <h3>Worked example: a 12 × 10 ft patio</h3>
+      <p><strong>120 ft²</strong> of paving plus 5% extra gives a <strong>126 ft²</strong> target. At 12 ft² per pack, order <strong>11 packs</strong>.</p>
+      <p>At that same footprint, a specified 4 in compacted base uses <strong>40 ft³</strong>. A 1 in bedding layer uses <strong>10 ft³</strong> before compaction.</p>
+    </aside>
+  </section>
+
+  <section class="wrap faq" id="faq" aria-labelledby="faq-title">
+    <h2 id="faq-title">Paver calculator FAQs</h2>
+
+    <details>
+      <summary>Should I use the actual paver size or the installed coverage?</summary>
+      <p>Use installed coverage for your product and pattern. Nominal dimensions can include spacing assumptions, and mixed-size packs are best estimated using coverage per pack.</p>
+    </details>
+
+    <details>
+      <summary>Does the paver waste percentage increase the base and sand estimate?</summary>
+      <p>The paver allowance covers cuts and spares for the surface units. Base and bedding volumes use their own footprints and depths.</p>
+    </details>
+
+    <details>
+      <summary>How do I estimate joint sand?</summary>
+      <p>Check the joint sand manufacturer’s coverage for your paver size, joint width, and joint depth. Bedding sand volume and joint sand consumption are separate quantities.</p>
+    </details>
+
+    <details>
+      <summary>How do I price the aggregate base?</summary>
+      <p>Use the loose base volume for purchase planning. The <a href={calculatorHref('gravel')}>gravel calculator</a> can estimate aggregate weight and compare delivered quotes using your supplier’s density.</p>
+    </details>
+  </section>
+</Layout>
+
+<script>
+  type Line = [string, string];
+
+  const byId = (id: string) => document.getElementById(id)!;
+  const form = document.querySelector<HTMLFormElement>('#paver-form')!;
+  const mode = document.querySelector<HTMLSelectElement>('#mode')!;
+  const unit = document.querySelector<HTMLSelectElement>('#unit')!;
+  const layers = document.querySelector<HTMLDetailsElement>('#layers')!;
+  const empty = byId('empty');
+  const result = byId('result');
+  const error = byId('error');
+  const initialMessage = empty.textContent ?? '';
+
+  const number = new Intl.NumberFormat('en-US', { maximumFractionDigits: 3 });
+  const money = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' });
+
+  const field = (name: string) => form.querySelector<HTMLInputElement>(`input[name="${name}"]`)!;
+  const text = (id: string, value: string) => { byId(id).textContent = value; };
+
+  function format(value: number) {
+    return value > 0 && value < 0.0005 ? '<0.001' : number.format(value);
+  }
+
+  function read(name: string, label: string, { optional = false, zero = false, max = Infinity } = {}) {
+    const input = field(name);
+    if (optional && input.value === '' && !input.validity.badInput) return undefined;
+
+    const n = input.valueAsNumber;
+    if (!Number.isFinite(n) || (zero ? n < 0 : n <= 0) || n > max) {
+      const disclosure = input.closest('details');
+      if (disclosure) disclosure.open = true;
+      input.focus();
+      const range = max === 100 ? 'a value from 0 to 100' : zero ? 'zero or a positive number' : 'a positive number';
+      throw new Error(`Enter ${range} for ${label}.`);
+    }
+    return n;
+  }
+
+  function sync() {
+    form.querySelectorAll<HTMLElement>('[data-mode]').forEach((label) => {
+      label.hidden = label.dataset.mode !== mode.value;
+      label.querySelector('input')!.disabled = label.hidden;
+    });
+
+    const label = unit.value === 'pack' ? 'pack' : 'paver';
+    text('coverage-label', `Installed coverage per ${label} (ft²)`);
+    text('price-label', `Price per ${label} ($)`);
+  }
+
+  function invalidate() {
+    if (!result.hidden) empty.textContent = 'Inputs changed. Calculate again to update the estimate.';
+    result.hidden = error.hidden = true;
+    empty.hidden = false;
+    text('status', '');
+  }
+
+  function wholeUnits(value: number) {
+    const nearest = Math.round(value);
+    const tolerance = 4 * Number.EPSILON * Math.abs(value);
+    const count = nearest >= 1 && Math.abs(value - nearest) <= tolerance
+      ? nearest : Math.max(1, Math.ceil(value));
+    if (!Number.isSafeInteger(count)) throw new Error('Check the installed coverage per purchase unit.');
+    return count;
+  }
+
+  function volume(cubicFeet: number) {
+    return `${format(cubicFeet)} ft³ · ${format(cubicFeet / 27)} yd³`;
+  }
+
+  function writeList(lines: Line[]) {
+    const fragment = document.createDocumentFragment();
+    for (const [label, value] of lines) {
+      const row = document.createElement('div');
+      const name = document.createElement('dt');
+      const detail = document.createElement('dd');
+      name.textContent = label;
+      detail.textContent = value;
+      row.append(name, detail);
+      fragment.append(row);
+    }
+    byId('results').replaceChildren(fragment);
+  }
+
+  function calculate() {
+    invalidate();
+
+    try {
+      const area = mode.value === 'known'
+        ? read('area', 'paved area')!
+        : read('length', 'length')! * read('width', 'width')!;
+
+      const waste = read('waste', 'extra pavers', { zero: true, max: 100 })!;
+      const target = area * (1 + waste / 100);
+      const coverage = read('coverage', 'installed coverage', { optional: true });
+      const price = read('price', 'price per purchase unit', { optional: true, zero: true });
+
+      const baseArea = read('base-area', 'base footprint', { optional: true }) ?? area;
+      const baseDepth = read('base-depth', 'compacted base depth', { zero: true })!;
+      const sandDepth = read('sand-depth', 'bedding sand depth', { zero: true })!;
+      const loss = read('base-loss', 'base compaction volume loss', { optional: true, zero: true });
+
+      if (loss !== undefined && loss >= 100) {
+        layers.open = true;
+        field('base-loss').focus();
+        throw new Error('Base volume lost during compaction must be below 100%.');
+      }
+      if (price !== undefined && coverage === undefined) {
+        field('coverage').focus();
+        throw new Error('Enter installed coverage before calculating paver cost.');
+      }
+
+      const compacted = baseArea * (baseDepth / 12);
+      const loose = loss === undefined ? undefined : compacted / (1 - loss / 100);
+      const sand = area * (sandDepth / 12);
+
+      if (!Number.isFinite(target) || target <= 0 ||
+        !Number.isFinite(compacted) || !Number.isFinite(sand) ||
+        (loose !== undefined && !Number.isFinite(loose))) {
+        throw new Error('Check the area, depths, and compaction allowance.');
+      }
+
+      const count = coverage === undefined ? undefined : wholeUnits(target / coverage);
+      const singular = unit.value === 'pack' ? 'pack' : 'paver';
+
+      const lines: Line[] = [
+        ['Paved footprint', `${format(area)} ft²`],
+        ['Paver coverage target', `${format(target)} ft² · ${format(waste)}% extra`],
+      ];
+
+      if (count !== undefined && coverage !== undefined) {
+        const purchased = count * coverage;
+        const cost = price === undefined ? undefined : count * price;
+
+        if (!Number.isFinite(purchased) || (cost !== undefined && !Number.isFinite(cost))) {
+          throw new Error('Check your paver coverage and unit price.');
+        }
+
+        lines.push(['Installed coverage purchased', `${format(purchased)} ft²`]);
+        if (cost !== undefined) lines.push(['Estimated paver cost', money.format(cost)]);
+      }
+
+      if (baseDepth > 0) {
+        lines.push(['Compacted base', volume(compacted)]);
+        lines.push(['Base footprint', `${format(baseArea)} ft²`]);
+        if (loose !== undefined) lines.push(['Loose base to order', volume(loose)]);
+      }
+      if (sandDepth > 0) lines.push(['Bedding sand before compaction', volume(sand)]);
+
+      text('total', format(count ?? target));
+      text('total-label', count === undefined ? 'ft² of paver coverage'
+        : `${count === 1 ? singular : `${singular}s`} to order`);
+      writeList(lines);
+
+      result.hidden = false;
+      empty.hidden = true;
+      text('status', 'Your paver estimate is ready.');
+      const heading = byId('result-title');
+      if (heading.getBoundingClientRect().bottom > window.innerHeight) heading.focus();
+    } catch (failure) {
+      error.textContent = failure instanceof Error ? failure.message : 'Check your measurements and try again.';
+      error.hidden = false;
+    }
+  }
+
+  form.addEventListener('input', invalidate);
+  form.addEventListener('change', () => {
+    sync();
+    invalidate();
+  });
+  form.addEventListener('submit', (event) => {
+    event.preventDefault();
+    calculate();
+  });
+  form.addEventListener('reset', () => {
+    queueMicrotask(() => {
+      sync();
+      layers.open = false;
+      invalidate();
+      empty.textContent = initialMessage;
+    });
+  });
+
+  byId('example').addEventListener('click', () => {
+    form.reset();
+    queueMicrotask(() => {
+      for (const [name, value] of Object.entries({
+        length: '12',
+        width: '10',
+        coverage: '12',
+        waste: '5',
+        'base-depth': '4',
+        'sand-depth': '1',
+      })) field(name).value = value;
+
+      layers.open = true;
+      calculate();
+    });
+  });
+
+  byId('print').addEventListener('click', () => window.print());
+  sync();
+</script>
+
+<style is:global>
+  :root {
+    --jm-ink: #1c2b23;
+    --jm-muted: #526056;
+    --jm-page: #f6f5ef;
+    --jm-line: #d7dbd0;
+    --jm-accent: #f0b366;
+    --jm-soft: #eef2e9;
+    --jm-radius: 14px;
+  }
+
+  *, *::before, *::after { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  body { margin: 0; background: var(--jm-page); color: var(--jm-ink); font: 16px/1.55 system-ui, sans-serif; }
+  h1, h2, h3, p, dl { margin: 0; }
+  h1, h2, h3 { line-height: 1.12; letter-spacing: -.035em; }
+  h2 { font-size: clamp(1.5rem, 2.8vw, 2rem); }
+  a { color: inherit; text-underline-offset: .2em; }
+  button, input, select { font: inherit; }
+  button, summary { cursor: pointer; }
+  :focus-visible { outline: 3px solid #a24913; outline-offset: 3px; }
+
+  .wrap { width: min(calc(100% - 2rem), 1160px); margin-inline: auto; }
+  .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+
+  nav a:hover, nav a[aria-current="page"] { text-decoration: underline; }
+
+  .layout, .guide { display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr); align-items: start; gap: 1.2rem; }
+  .panel { min-width: 0; padding: clamp(1rem, 3vw, 1.75rem); border: 1px solid var(--jm-line); border-radius: var(--jm-radius); background: #fff; box-shadow: 0 4px 12px #1c2b2309; }
+  .panel-heading { display: flex; justify-content: space-between; flex-wrap: wrap; gap: .6rem 1rem; margin-bottom: 1rem; }
+  .hint { margin-top: .5rem; color: var(--jm-muted); font-size: .88rem; }
+  fieldset { min-width: 0; margin: 0 0 1rem; padding: .7rem 0 0; border: 0; border-top: 1px solid var(--jm-line); }
+  legend { padding-right: .5rem; font-weight: 750; }
+  .fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .75rem; }
+  label { display: block; min-width: 0; font-size: .88rem; font-weight: 650; }
+  input, select { display: block; width: 100%; min-width: 0; min-height: 44px; margin-top: .3rem; padding: .53rem .65rem; border: 1px solid #8c998e; border-radius: 6px; background: #fff; color: var(--jm-ink); }
+  #layers { border-top: 1px solid var(--jm-line); padding-top: .75rem; }
+  #layers .fields { margin-top: .7rem; }
+  summary { font-weight: 700; }
+
+  .actions { display: flex; flex-wrap: wrap; gap: .6rem; margin-top: 1.15rem; }
+  .primary, .secondary, .text-button { min-height: 42px; padding: .5rem .85rem; border-radius: 6px; font-weight: 750; }
+  .primary { border: 1px solid var(--jm-ink); background: var(--jm-ink); color: #fff; }
+  .primary:hover { background: #344c3d; }
+  .secondary { border: 1px solid #829386; background: #fff; color: var(--jm-ink); }
+  .secondary:hover { background: var(--jm-soft); }
+  .text-button { border: 0; background: transparent; color: #31533f; text-decoration: underline; align-self: flex-start; }
+  .error { margin-top: .8rem; padding: .65rem .75rem; background: #fceee5; color: #782f17; border-radius: 6px; }
+
+  .result { border-top: 5px solid var(--jm-accent); }
+  .headline { display: flex; align-items: baseline; flex-wrap: wrap; gap: .45rem; padding-block: .75rem; font-weight: 700; }
+  .headline strong { font-size: clamp(2.3rem, 5vw, 3.6rem); letter-spacing: -.07em; line-height: 1; overflow-wrap: anywhere; }
+  .results > div { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: .5rem; border-top: 1px solid var(--jm-line); padding-block: .55rem; font-size: .9rem; }
+  .results dt { color: var(--jm-muted); }
+  .results dd { margin: 0; text-align: right; font-weight: 700; overflow-wrap: anywhere; }
+  .print-button, .privacy { margin-top: 1rem; }
+
+  .guide { padding-block: clamp(2.75rem, 8vw, 5rem); }
+  .guide ol { padding-left: 1.3rem; }
+  .guide li { margin-block: .55rem; }
+  .example-card { padding: 1.2rem; border: 1px solid var(--jm-line); border-radius: var(--jm-radius); background: var(--jm-soft); }
+  .example-card p, .faq p { margin-top: .65rem; }
+  .faq { padding-bottom: clamp(2rem, 6vw, 4rem); }
+  .faq h2 { margin-bottom: .55rem; }
+  .faq details { border-bottom: 1px solid var(--jm-line); padding-block: .8rem; }
+  .faq p { max-width: 70ch; }
+
+  @media (max-width: 760px) {
+    .layout, .guide { grid-template-columns: 1fr; }
+  }
+
+  @media (max-width: 430px) {
+    .fields { grid-template-columns: 1fr; }
+
+  }
+
+  @media print {
+    body { background: #fff; }
+    .site-header, .site-footer, .skip, .jm-hero, form, .guide, .faq, .print-button, .privacy { display: none; }
+    .layout { display: block; width: 100%; margin: 0; }
+    .panel { padding: .6rem 0; border: 0; box-shadow: none; }
+  }
+</style>

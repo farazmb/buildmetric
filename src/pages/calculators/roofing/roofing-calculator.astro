@@ -1,0 +1,654 @@
+---
+import Layout from '../../../layouts/Layout.astro';
+import LoadExample from '../../../components/LoadExample.astro';
+
+const title = 'Roofing Calculator: Roof Area, Squares & Shingles | Jobsite Math';
+
+const description =
+  'Calculate roof area from dimensions and pitch, add a waste allowance, and compare shingle bundle counts and material costs for two products.';
+---
+
+<Layout current="roofing" heading={"Roofing calculator"} intro={"Calculate roof area and roofing squares, then see how many bundles each shingle product needs for the same roof."} {title} {description}>
+  <section id="calculator" tabindex="-1" class="wrap calculator jm-worksheet" aria-labelledby="calculator-title">
+    <form id="roof-form" class="panel jm-card" novalidate>
+      <div class="panel-heading">
+        <div>
+          <h2 id="calculator-title">Measure your roof</h2>
+          <p>Add each roof plane separately when the dimensions or pitch differ.</p>
+        </div>
+        <LoadExample id="example" />
+      </div>
+
+      <div id="planes"></div>
+      <button class="secondary" type="button" id="add-plane">
+        <span aria-hidden="true">+</span> Add roof plane
+      </button>
+
+      <fieldset class="input-section">
+        <legend>Shingle allowance</legend>
+        <div class="fields">
+          <label>
+            Extra for cuts and waste (%)
+            <input name="waste" type="number" min="0" max="100" step="any" value="0" aria-describedby="waste-help" />
+          </label>
+        </div>
+        <p class="hint" id="waste-help">Enter the allowance for your roof layout and product. This is added to the roof surface area before bundles are rounded up.</p>
+      </fieldset>
+
+      <details class="options" id="product-options">
+        <summary>Compare shingle products</summary>
+        <p class="hint">Enter coverage for either product to get its bundle count. Use the installed coverage printed on the wrapper or technical sheet.</p>
+
+        <div class="product-grid">
+          {['A', 'B'].map((key) => (
+            <fieldset class="product">
+              <legend>Product {key}</legend>
+              <div class="fields">
+                <label>
+                  How coverage is listed
+                  <select name={`unit${key}`}>
+                    <option value="square">Bundles per roofing square</option>
+                    <option value="bundle">Square feet per bundle</option>
+                  </select>
+                </label>
+                <label>
+                  Coverage value
+                  <input name={`coverage${key}`} type="number" min="0" step="any" placeholder="Optional" />
+                </label>
+                <label>
+                  Price per bundle ($)
+                  <input name={`price${key}`} type="number" min="0" step="any" placeholder="Optional" />
+                </label>
+              </div>
+            </fieldset>
+          ))}
+        </div>
+
+        <p class="hint">If the wrapper says three bundles cover exactly 100 ft², enter 3 bundles per roofing square. Prices cover field shingles only.</p>
+      </details>
+
+      <div class="actions">
+        <button class="primary" type="submit">Calculate roofing</button>
+        <button class="text-button" type="reset">Reset</button>
+      </div>
+
+      <p id="errors" class="errors" role="alert" hidden></p>
+      <noscript><p>Enable JavaScript to use the calculator. The formula and worked example are below.</p></noscript>
+    </form>
+
+    <aside class="panel jm-card result-panel" aria-labelledby="result-title">
+      <h2 id="result-title" tabindex="-1">Your roofing estimate</h2>
+      <p class="hint" id="empty">Add measurements to calculate your roof area.</p>
+
+      <div id="results" hidden>
+        <div class="headline">
+          <strong id="roof-area"></strong>
+          <span>ft² of roof surface</span>
+        </div>
+
+        <dl class="result-list">
+          <div><dt>Measured roof</dt><dd id="roof-squares"></dd></div>
+          <div><dt>Waste allowance</dt><dd id="waste-area"></dd></div>
+          <div><dt>Shingle coverage target</dt><dd id="order-area"></dd></div>
+          <div><dt>Coverage target in squares</dt><dd id="order-squares"></dd></div>
+        </dl>
+
+        <section id="comparison" class="comparison" aria-labelledby="comparison-title" hidden>
+          <h3 id="comparison-title">Shingle comparison</h3>
+          <dl class="result-list" id="product-results"></dl>
+          <p class="hint" id="price-difference" hidden></p>
+        </section>
+
+        <div class="actions result-actions">
+          <a class="secondary" href="#breakdown">View roof planes</a>
+          <button class="secondary" type="button" id="print">Print estimate</button>
+        </div>
+      </div>
+
+      <p class="privacy">Your measurements and prices stay in this browser.</p>
+    </aside>
+
+    <section class="panel breakdown" id="breakdown" aria-labelledby="breakdown-title" hidden>
+      <h2 id="breakdown-title">Roof plane breakdown</h2>
+      <div class="table-scroll" role="region" tabindex="0" aria-label="Measurements and surface area by roof plane">
+        <table>
+          <caption>Measured surface area before waste</caption>
+          <thead>
+            <tr>
+              <th scope="col">Plane</th>
+              <th scope="col">Measurement</th>
+              <th scope="col">Entered area</th>
+              <th scope="col">Pitch</th>
+              <th scope="col">Slope factor</th>
+              <th scope="col">Surface area</th>
+            </tr>
+          </thead>
+          <tbody id="plane-results"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <p class="sr-only" id="status" role="status"></p>
+  </section>
+
+  <section class="wrap method" id="method" aria-labelledby="method-title">
+    <div>
+      <p class="eyebrow">Calculation method</p>
+      <h2 id="method-title">How to calculate roof area and shingles</h2>
+      <ol>
+        <li><strong>Measure the area of each plane.</strong> Include roof overhangs in horizontal measurements. For a triangle, use its base and perpendicular height in the same measurement plane.</li>
+        <li><strong>Apply pitch to horizontal measurements.</strong> The slope factor is √(1 + (rise ÷ 12)²). Multiply each horizontal area by its own factor. If you already have the measured roof surface, enter it directly.</li>
+        <li><strong>Add waste and calculate bundles.</strong> One roofing square is 100 ft². Apply your waste percentage once, divide the coverage target by the coverage of one bundle, and round up to a whole bundle.</li>
+      </ol>
+      <p>
+        See <a href="https://www.iko.com/na/blog/how-many-shingles-in-a-bundle/">IKO’s slope factors and examples of varying bundle coverage</a>
+        and <a href="https://www.gaf.com/en-us/blog/your-home/what-is-a-roofing-square-f955fe18-daf9-4b0c-b78e-28ca178caa35">GAF’s guide to roofing squares</a>.
+      </p>
+    </div>
+
+    <aside class="example-card">
+      <h3>Worked example</h3>
+      <p>Two 40 ft × 15 ft horizontal planes at 6:12 give <strong>1,341.64 ft²</strong> of roof surface.</p>
+      <p>After an illustrative 10% allowance, the shingle coverage target is <strong>1,475.80 ft²</strong>.</p>
+      <p>That requires <strong>45 bundles</strong> at three bundles per square or <strong>60 bundles</strong> at 25 ft² per bundle.</p>
+    </aside>
+  </section>
+
+  <section class="wrap faq" id="faq" aria-labelledby="faq-title">
+    <h2 id="faq-title">Roofing calculator FAQs</h2>
+    <details>
+      <summary>What is a roofing square?</summary>
+      <p>One roofing square is 100 square feet of roof surface. A measured roof of 1,500 ft² is 15 squares before waste.</p>
+    </details>
+    <details>
+      <summary>Do I need pitch if I already know the roof area?</summary>
+      <p>Select “Known roof surface area” when you already have the sloped surface area, such as the area on a roof measurement report. Use pitch only when the area you entered is a horizontal projection.</p>
+    </details>
+    <details>
+      <summary>Does every shingle product use three bundles per square?</summary>
+      <p>Coverage varies by product. Check the wrapper or technical sheet and enter the stated square feet per bundle or bundles per square.</p>
+    </details>
+    <details>
+      <summary>Does the bundle count include starter strips and ridge caps?</summary>
+      <p>The result covers field shingles. Estimate starter strips, hip and ridge caps, underlayment, flashing, and fasteners separately using their own measurements and product coverage.</p>
+    </details>
+  </section>
+
+  <template id="plane-template">
+    <fieldset class="plane">
+      <legend></legend>
+
+      <div class="plane-tools">
+        <button class="text-button remove-plane" type="button">Remove plane</button>
+      </div>
+
+      <div class="fields">
+        <label>
+          Measurement type
+          <select name="shape">
+            <option value="rectangle">Horizontal rectangle</option>
+            <option value="triangle">Horizontal triangle</option>
+            <option value="projected">Known horizontal area</option>
+            <option value="surface">Known roof surface area</option>
+          </select>
+        </label>
+        <label data-field="dimensions">
+          <span data-label="length">Length (ft)</span>
+          <input name="length" type="number" min="0" step="any" />
+        </label>
+        <label data-field="dimensions">
+          <span data-label="width">Horizontal width (ft)</span>
+          <input name="width" type="number" min="0" step="any" />
+        </label>
+        <label data-field="area" hidden>
+          <span data-label="area">Area (ft²)</span>
+          <input name="area" type="number" min="0" step="any" disabled />
+        </label>
+        <label data-field="pitch">
+          Pitch (inches of rise per 12 in run)
+          <input name="pitch" type="number" min="0" step="any" placeholder="e.g. 6" />
+        </label>
+      </div>
+    </fieldset>
+  </template>
+</Layout>
+
+<script>
+  type PlaneResult = {
+    label: string;
+    measurement: string;
+    entered: number;
+    pitch: number | undefined;
+    factor: number;
+    surface: number;
+  };
+
+  type ProductResult = {
+    label: string;
+    bundles: number;
+    coverage: number;
+    purchaseArea: number;
+    cost: number | undefined;
+  };
+
+  const form = document.querySelector<HTMLFormElement>('#roof-form')!;
+  const planes = document.getElementById('planes')!;
+  const template = document.querySelector<HTMLTemplateElement>('#plane-template')!;
+  const add = document.querySelector<HTMLButtonElement>('#add-plane')!;
+  const options = document.querySelector<HTMLDetailsElement>('#product-options')!;
+  const results = document.getElementById('results')!;
+  const breakdown = document.getElementById('breakdown')!;
+  const empty = document.getElementById('empty')!;
+  const errors = document.getElementById('errors')!;
+  const status = document.getElementById('status')!;
+  const comparison = document.getElementById('comparison')!;
+  const initialMessage = empty.textContent ?? '';
+
+  const areaNumber = new Intl.NumberFormat('en-US', { maximumFractionDigits: 2 });
+  const factorNumber = new Intl.NumberFormat('en-US', { maximumFractionDigits: 4 });
+  const integer = new Intl.NumberFormat('en-US', { maximumFractionDigits: 0 });
+  const money = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' });
+
+  function setText(id: string, value: string) {
+    document.getElementById(id)!.textContent = value;
+  }
+
+  function field(container: ParentNode, name: string) {
+    return container.querySelector<HTMLInputElement>(`input[name="${name}"]`)!;
+  }
+
+  function select(container: ParentNode, name: string) {
+    return container.querySelector<HTMLSelectElement>(`select[name="${name}"]`)!;
+  }
+
+  function read(
+    input: HTMLInputElement,
+    label: string,
+    { allowZero = false, optional = false, max = Infinity } = {},
+  ): number | undefined {
+    if (optional && input.value === '' && !input.validity.badInput) return undefined;
+
+    const value = input.valueAsNumber;
+    if (!Number.isFinite(value) || (allowZero ? value < 0 : value <= 0) || value > max) {
+      const section = input.closest('details');
+      if (section) section.open = true;
+      input.focus();
+
+      const range = max === 100
+        ? 'a number from 0 to 100'
+        : allowZero ? 'zero or a positive number' : 'a positive number';
+
+      throw new Error(`Enter ${range} for ${label}.`);
+    }
+
+    return value;
+  }
+
+  function invalidate() {
+    if (!results.hidden) empty.textContent = 'Inputs changed. Calculate again to update your estimate.';
+    results.hidden = breakdown.hidden = errors.hidden = true;
+    empty.hidden = false;
+    status.textContent = '';
+  }
+
+  function syncPlane(row: HTMLFieldSetElement) {
+    const shape = select(row, 'shape').value;
+    const hasDimensions = shape === 'rectangle' || shape === 'triangle';
+
+    row.querySelectorAll<HTMLElement>('[data-field]').forEach((label) => {
+      const type = label.dataset.field;
+      const visible = type === 'pitch' ? shape !== 'surface'
+        : type === 'dimensions' ? hasDimensions : !hasDimensions;
+      label.hidden = !visible;
+      label.querySelector('input')!.disabled = !visible;
+    });
+
+    row.querySelector('[data-label="length"]')!.textContent =
+      shape === 'triangle' ? 'Horizontal base (ft)' : 'Length (ft)';
+    row.querySelector('[data-label="width"]')!.textContent =
+      shape === 'triangle' ? 'Horizontal perpendicular height (ft)' : 'Horizontal width (ft)';
+    row.querySelector('[data-label="area"]')!.textContent =
+      shape === 'surface' ? 'Roof surface area (ft²)' : 'Horizontal area (ft²)';
+  }
+
+  function labelPlanes() {
+    const rows = [...planes.querySelectorAll<HTMLFieldSetElement>('.plane')];
+    rows.forEach((row, index) => {
+      row.querySelector('legend')!.textContent = `Roof plane ${index + 1}`;
+      const remove = row.querySelector<HTMLButtonElement>('.remove-plane')!;
+      remove.hidden = rows.length === 1;
+      remove.setAttribute('aria-label', `Remove roof plane ${index + 1}`);
+    });
+  }
+
+  function addPlane(focus = true) {
+    const row = template.content.firstElementChild!.cloneNode(true) as HTMLFieldSetElement;
+    const shape = select(row, 'shape');
+
+    shape.addEventListener('change', () => syncPlane(row));
+    row.querySelector('.remove-plane')!.addEventListener('click', () => {
+      row.remove();
+      labelPlanes();
+      invalidate();
+      add.focus();
+    });
+
+    planes.append(row);
+    labelPlanes();
+    if (focus) shape.focus();
+    return row;
+  }
+
+  function readPlane(row: HTMLFieldSetElement, index: number): PlaneResult {
+    const label = `Roof plane ${index + 1}`;
+    const shape = select(row, 'shape').value;
+    const positive = (name: string, subject: string) =>
+      read(field(row, name), `${label.toLowerCase()} ${subject}`)!;
+
+    let entered: number;
+    let measurement: string;
+
+    if (shape === 'rectangle' || shape === 'triangle') {
+      const triangle = shape === 'triangle';
+      const first = positive('length', triangle ? 'base' : 'length');
+      const second = positive('width', triangle ? 'perpendicular height' : 'width');
+      entered = first * second * (triangle ? 0.5 : 1);
+      measurement = triangle ? 'Horizontal triangle' : 'Horizontal rectangle';
+    } else {
+      entered = positive('area', 'area');
+      measurement = shape === 'surface' ? 'Known surface' : 'Known horizontal area';
+    }
+
+    const pitch = shape === 'surface'
+      ? undefined
+      : read(field(row, 'pitch'), `${label.toLowerCase()} pitch`, { allowZero: true })!;
+
+    const factor = pitch === undefined ? 1 : Math.hypot(1, pitch / 12);
+    const surface = entered * factor;
+
+    if (!Number.isFinite(surface) || surface <= 0) {
+      throw new Error(`${label} is outside the supported measurement range.`);
+    }
+
+    return { label, measurement, entered, pitch, factor, surface };
+  }
+
+  function wholeBundles(value: number) {
+    const nearest = Math.round(value);
+    const exact = nearest >= 1 && Math.abs(value - nearest) <= 4 * Number.EPSILON * value;
+    return exact ? nearest : Math.ceil(value);
+  }
+
+  function readProduct(key: string, orderArea: number): ProductResult | undefined {
+    const label = `Product ${key}`;
+    const coverageField = field(form, `coverage${key}`);
+    const entered = read(coverageField, `${label} coverage`, { optional: true });
+    const price = read(field(form, `price${key}`), `${label} bundle price`, {
+      allowZero: true,
+      optional: true,
+    });
+
+    if (entered === undefined) {
+      if (price === undefined) return;
+      options.open = true;
+      coverageField.focus();
+      throw new Error(`Enter coverage for ${label} before estimating cost.`);
+    }
+
+    const perSquare = select(form, `unit${key}`).value === 'square';
+    const coverage = perSquare ? 100 / entered : entered;
+    const bundleCount = perSquare ? (orderArea / 100) * entered : orderArea / entered;
+    const bundles = wholeBundles(bundleCount);
+    const purchaseArea = bundles * coverage;
+    const cost = price === undefined ? undefined : bundles * price;
+
+    if (!Number.isSafeInteger(bundles) || bundles < 1 || !Number.isFinite(purchaseArea) ||
+      (cost !== undefined && !Number.isFinite(cost))) {
+      throw new Error(`Check ${label}'s coverage and price.`);
+    }
+
+    return { label, bundles, coverage, purchaseArea, cost };
+  }
+
+  function renderPlanes(entries: PlaneResult[]) {
+    const rows = entries.map((entry) => {
+      const row = document.createElement('tr');
+      const values = [
+        entry.label,
+        entry.measurement,
+        `${areaNumber.format(entry.entered)} ft²`,
+        entry.pitch === undefined ? 'Already measured' : `${factorNumber.format(entry.pitch)}:12`,
+        entry.pitch === undefined ? '—' : factorNumber.format(entry.factor),
+        `${areaNumber.format(entry.surface)} ft²`,
+      ];
+
+      for (const value of values) {
+        const cell = document.createElement('td');
+        cell.textContent = value;
+        row.append(cell);
+      }
+
+      return row;
+    });
+
+    document.getElementById('plane-results')!.replaceChildren(...rows);
+  }
+
+  function renderProducts(products: ProductResult[]) {
+    const rows = products.map((product) => {
+      const row = document.createElement('div');
+      const label = document.createElement('dt');
+      const value = document.createElement('dd');
+      const details = document.createElement('small');
+
+      label.textContent = product.label;
+      value.textContent = `${integer.format(product.bundles)} bundles`;
+      details.textContent = `${factorNumber.format(product.coverage)} ft² per bundle · ${areaNumber.format(product.purchaseArea)} ft² purchased`;
+      if (product.cost !== undefined) details.textContent += ` · ${money.format(product.cost)}`;
+
+      value.append(details);
+      row.append(label, value);
+      return row;
+    });
+
+    document.getElementById('product-results')!.replaceChildren(...rows);
+    comparison.hidden = products.length === 0;
+
+    const [first, second] = products;
+    let difference = '';
+    if (first?.cost !== undefined && second?.cost !== undefined) {
+      const delta = first.cost - second.cost;
+      difference = Math.abs(delta) < 0.005
+        ? 'The two field shingle estimates are within a cent.'
+        : `${delta < 0 ? first.label : second.label} is ${money.format(Math.abs(delta))} lower for field shingles.`;
+    }
+
+    const note = document.getElementById('price-difference')!;
+    note.textContent = difference;
+    note.hidden = !difference;
+  }
+
+  function calculate() {
+    invalidate();
+
+    try {
+      const entries = [...planes.querySelectorAll<HTMLFieldSetElement>('.plane')].map(readPlane);
+      const roofArea = entries.reduce((sum, entry) => sum + entry.surface, 0);
+      const waste = read(field(form, 'waste'), 'waste allowance', { allowZero: true, max: 100 })!;
+      const orderArea = roofArea * (1 + waste / 100);
+
+      if (!Number.isFinite(orderArea) || orderArea <= 0) {
+        throw new Error('The total roof area is outside the supported range.');
+      }
+
+      const products = ['A', 'B']
+        .map((key) => readProduct(key, orderArea))
+        .filter((product): product is ProductResult => product !== undefined);
+
+      setText('roof-area', areaNumber.format(roofArea));
+      setText('roof-squares', `${areaNumber.format(roofArea / 100)} squares`);
+      setText('waste-area', `${areaNumber.format(waste)}% · ${areaNumber.format(orderArea - roofArea)} ft²`);
+      setText('order-area', `${areaNumber.format(orderArea)} ft²`);
+      setText('order-squares', `${areaNumber.format(orderArea / 100)} squares`);
+      renderPlanes(entries);
+      renderProducts(products);
+
+      empty.hidden = true;
+      results.hidden = breakdown.hidden = false;
+      status.textContent = `Estimate ready. ${areaNumber.format(roofArea)} square feet of roof surface.`;
+
+      const heading = document.getElementById('result-title')!;
+      if (heading.getBoundingClientRect().bottom > window.innerHeight) heading.focus();
+    } catch (error) {
+      errors.textContent = error instanceof Error ? error.message : 'Check the measurements and try again.';
+      errors.hidden = false;
+    }
+  }
+
+  add.addEventListener('click', () => {
+    addPlane();
+    invalidate();
+  });
+
+  form.addEventListener('input', invalidate);
+  form.addEventListener('change', invalidate);
+  form.addEventListener('submit', (event) => {
+    event.preventDefault();
+    calculate();
+  });
+
+  form.addEventListener('reset', () => {
+    queueMicrotask(() => {
+      planes.replaceChildren();
+      addPlane(false);
+      options.open = false;
+      invalidate();
+      empty.textContent = initialMessage;
+    });
+  });
+
+  document.getElementById('example')!.addEventListener('click', () => {
+    planes.replaceChildren();
+
+    for (let index = 0; index < 2; index++) {
+      const row = addPlane(false);
+      field(row, 'length').value = '40';
+      field(row, 'width').value = '15';
+      field(row, 'pitch').value = '6';
+    }
+
+    field(form, 'waste').value = '10';
+    select(form, 'unitA').value = 'square';
+    field(form, 'coverageA').value = '3';
+    field(form, 'priceA').value = '36';
+    select(form, 'unitB').value = 'bundle';
+    field(form, 'coverageB').value = '25';
+    field(form, 'priceB').value = '28';
+    options.open = true;
+    calculate();
+  });
+
+  document.getElementById('print')!.addEventListener('click', () => window.print());
+
+  addPlane(false);
+</script>
+
+<style is:global>
+  :root {
+    --jm-ink: #1c2b23;
+    --jm-muted: #526056;
+    --jm-page: #f6f5ef;
+    --jm-line: #d7dbd0;
+    --jm-accent: #f0b366;
+    --jm-soft: #eef2e9;
+    --jm-radius: 14px;
+    --jm-wrap: 1160px;
+  }
+
+  *, *::before, *::after { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  body { margin: 0; background: var(--jm-page); color: var(--jm-ink); font: 16px/1.55 system-ui, sans-serif; }
+  h1, h2, h3, p, dl { margin: 0; }
+  h1, h2, h3 { line-height: 1.12; letter-spacing: -.035em; }
+  h2 { font-size: clamp(1.5rem, 2.8vw, 2rem); }
+  a { color: inherit; text-underline-offset: .2em; }
+  button, input, select { font: inherit; }
+  button, summary { cursor: pointer; }
+  :focus-visible { outline: 3px solid #a24913; outline-offset: 3px; }
+
+  .wrap { width: min(calc(100% - 2rem), var(--jm-wrap)); margin-inline: auto; }
+  .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+
+  .calculator { display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr); gap: 1.2rem; align-items: start; }
+  .panel { min-width: 0; padding: clamp(1rem, 3vw, 1.75rem); border: 1px solid var(--jm-line); border-radius: var(--jm-radius); background: #fff; box-shadow: 0 4px 12px #1c2b2309; }
+  .panel-heading { display: flex; justify-content: space-between; flex-wrap: wrap; gap: .5rem 1rem; align-items: flex-start; margin-bottom: 1.15rem; }
+  .panel-heading p, .hint, .privacy { color: var(--jm-muted); margin-top: .45rem; }
+  .hint, .privacy { font-size: .88rem; }
+  fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
+  legend { padding: 0; margin-bottom: .5rem; font-weight: 750; }
+  .plane { padding: .6rem .85rem .85rem; margin-bottom: .85rem; border: 1px solid var(--jm-line); border-radius: 8px; background: var(--jm-soft); }
+  .plane legend, .product legend { padding-inline: .3rem; }
+  .plane-tools { display: flex; justify-content: flex-end; }
+  .plane-tools:has(button[hidden]) { display: none; }
+  .fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .75rem; }
+  label { display: block; min-width: 0; font-size: .88rem; font-weight: 650; }
+  input, select { display: block; width: 100%; min-width: 0; min-height: 44px; margin-top: .3rem; padding: .53rem .65rem; border: 1px solid #8c998e; border-radius: 6px; background: #fff; color: var(--jm-ink); }
+  .input-section, .options { margin-top: 1.2rem; padding-top: .75rem; border-top: 1px solid var(--jm-line); }
+  summary { font-weight: 700; }
+  .product-grid { display: grid; gap: .75rem; margin-top: .8rem; }
+  .product { padding: .5rem .75rem .85rem; border: 1px solid var(--jm-line); border-radius: 8px; }
+
+  .actions { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem; margin-top: 1.15rem; }
+  .primary, .secondary, .text-button { display: inline-flex; align-items: center; gap: .3rem; min-height: 42px; padding: .5rem .85rem; border-radius: 6px; font-weight: 750; }
+  .primary { border: 1px solid var(--jm-ink); background: var(--jm-ink); color: #fff; }
+  .primary:hover { background: #344c3d; }
+  .secondary { border: 1px solid #829386; background: #fff; color: var(--jm-ink); text-decoration: none; }
+  .secondary:hover { background: var(--jm-soft); }
+  .text-button { border: 0; background: transparent; color: #31533f; text-decoration: underline; text-underline-offset: .2em; }
+  .errors { margin-top: .8rem; padding: .65rem .75rem; background: #fceee5; color: #782f17; border-radius: 6px; }
+
+  .result-panel { border-top: 5px solid var(--jm-accent); }
+  .headline { display: flex; align-items: baseline; flex-wrap: wrap; gap: .45rem; padding-block: .75rem; }
+  .headline strong { font-size: clamp(2.3rem, 5vw, 3.6rem); line-height: 1; letter-spacing: -.07em; }
+  .headline span { font-weight: 700; }
+  .result-list > div { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: .5rem; border-top: 1px solid var(--jm-line); padding-block: .55rem; font-size: .9rem; }
+  .result-list dt { color: var(--jm-muted); }
+  .result-list dd { margin: 0; text-align: right; font-weight: 700; overflow-wrap: anywhere; }
+  .result-list small { display: block; margin-top: .2rem; color: var(--jm-muted); font-weight: 500; }
+  .comparison h3 { margin-block: 1rem .45rem; }
+  .privacy { margin-top: 1rem; }
+  .breakdown { grid-column: 1 / -1; }
+  .table-scroll { overflow-x: auto; margin-top: .7rem; }
+  table { width: 100%; border-collapse: collapse; font-size: .9rem; font-variant-numeric: tabular-nums; }
+  caption { padding-bottom: .4rem; text-align: left; color: var(--jm-muted); }
+  th, td { padding: .6rem; border-bottom: 1px solid var(--jm-line); text-align: left; }
+  th { background: var(--jm-soft); }
+
+  .method { display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr); gap: 1.2rem; align-items: start; padding-block: clamp(2.75rem, 8vw, 5rem); }
+  .method h2 { margin-top: .3rem; }
+  .method ol { padding-left: 1.3rem; }
+  .method li { margin-block: .5rem; }
+  .example-card { padding: 1.2rem; border: 1px solid var(--jm-line); border-radius: var(--jm-radius); background: var(--jm-soft); }
+  .example-card p, .faq p { margin-top: .65rem; }
+  .faq { padding-bottom: clamp(2.5rem, 7vw, 4.5rem); }
+  .faq h2 { margin-bottom: .55rem; }
+  .faq details { border-bottom: 1px solid var(--jm-line); padding-block: .8rem; }
+  .faq p { max-width: 70ch; }
+
+  @media (max-width: 760px) {
+    .calculator, .method { grid-template-columns: 1fr; }
+  }
+
+  @media (max-width: 430px) {
+    .fields { grid-template-columns: 1fr; }
+
+  }
+
+  @media print {
+    body { background: #fff; }
+    .site-header, .site-footer, .jm-hero, .skip, form, .method, .faq, .result-actions, .privacy { display: none; }
+    .calculator { display: block; width: 100%; margin: 0; }
+    .panel { padding: .5rem 0; border: 0; box-shadow: none; }
+    tr { break-inside: avoid; }
+  }
+</style>

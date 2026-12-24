@@ -1,0 +1,724 @@
+---
+import Layout from '../../../layouts/Layout.astro';
+import LoadExample from '../../../components/LoadExample.astro';
+import { calculatorHref, calculators } from '../../../lib/calculators';
+
+const title = "Retaining Wall Block Calculator: Blocks, Caps & Cost | Jobsite Math";
+
+const description =
+  "Calculate retaining wall blocks per course, including buried courses. Estimate caps, full pallets, and material cost for straight or stepped wall sections.";
+
+const references = [
+  {
+    label: "Allan Block material estimation worksheet",
+    href: "https://new.allanblock.com/installation/commercial-installation/material-estimation-worksheet",
+  },
+  {
+    label: "Belgard Tandem block and cap calculation guide",
+    href: "https://www.belgard.com/wp-content/uploads/sites/2/BEL19-875_Tandem_Mod_Block_Calculation_Guide_SRW.pdf",
+  },
+  {
+    label: "VERSA-LOK cap unit dimensions and layout",
+    href: "https://www.versa-lok.com/products/residential/cap-units/",
+  },
+];
+---
+
+<Layout current="retainingWall" heading={"Retaining Wall Block Calculator"} intro={"Estimate blocks, caps, pallets, and cost by wall height or planned courses."} {title} {description}>
+  <div class="wrap worksheet jm-worksheet" id="calculator" tabindex="-1">
+    <form id="wall-form" class="card jm-card" aria-labelledby="form-title">
+      <div class="panel-heading">
+        <h2 id="form-title">Estimate your block order</h2>
+        <LoadExample id="load-example" disabled />
+      </div>
+
+      <p class="example-note" id="example-note" role="status" hidden>
+        Two wall sections and a sample supplier quote are loaded.
+        <a href="#worked-example">See the worked example</a>.
+      </p>
+
+      <fieldset class="form-section">
+        <legend>Wall block dimensions</legend>
+        <div class="fields">
+          <label for="block-length">
+            Installed block length (in)
+            <input id="block-length" type="number" inputmode="decimal" min="0.001" max="1000" step="any" placeholder="e.g. 16" required aria-describedby="block-help" />
+          </label>
+          <label for="course-height">
+            Installed course height (in)
+            <input id="course-height" type="number" inputmode="decimal" min="0.001" max="1000" step="any" placeholder="e.g. 6" required aria-describedby="block-help" />
+          </label>
+        </div>
+        <p class="hint" id="block-help">Use the installed face coverage along the wall and the rise of one course. Use one wall block size per estimate.</p>
+      </fieldset>
+
+      <section class="form-section" aria-labelledby="sections-title">
+        <h3 id="sections-title">Wall sections</h3>
+        <p class="hint" id="section-help">Add a section wherever the number of courses changes. Include buried blockwork from your plan. Measure the block stack up to the top of the wall blocks, below any separate caps.</p>
+        <div id="sections"></div>
+        <button type="button" class="button secondary" id="add-section" disabled>+ Add wall section</button>
+      </section>
+
+      <fieldset class="form-section">
+        <legend>Block allowance and purchase options</legend>
+        <div class="fields">
+          <label for="block-waste">
+            Extra wall blocks (%)
+            <input id="block-waste" type="number" inputmode="decimal" min="0" max="100" step="any" value="5" required />
+          </label>
+          <label for="pallet-size">
+            Blocks per full pallet
+            <input id="pallet-size" type="number" inputmode="numeric" min="1" max="1000000" step="1" placeholder="Optional" />
+          </label>
+          <label for="block-price">
+            Price per wall block (USD)
+            <input id="block-price" type="number" inputmode="decimal" min="0" max="1000000" step="0.01" placeholder="Optional" />
+          </label>
+        </div>
+        <p class="hint">Leave pallet size blank to buy by the block. If you enter a pallet size, pricing uses all blocks on the full pallets.</p>
+      </fieldset>
+
+      <fieldset class="form-section">
+        <legend>Cap blocks</legend>
+        <label class="checkbox" for="include-caps">
+          <input id="include-caps" type="checkbox" aria-controls="cap-fields" />
+          Include a cap estimate
+        </label>
+        <fieldset id="cap-fields" class="cap-fields" hidden disabled>
+          <legend class="sr-only">Cap dimensions and price</legend>
+          <div class="fields">
+            <label for="cap-length">
+              Installed coverage per cap (in)
+              <input id="cap-length" type="number" inputmode="decimal" min="0.001" max="1000" step="any" placeholder="e.g. 18" required aria-describedby="cap-help" />
+            </label>
+            <label for="cap-waste">
+              Extra caps (%)
+              <input id="cap-waste" type="number" inputmode="decimal" min="0" max="100" step="any" value="5" required />
+            </label>
+            <label for="cap-price">
+              Price per cap (USD)
+              <input id="cap-price" type="number" inputmode="decimal" min="0" max="1000000" step="0.01" placeholder="Optional" />
+            </label>
+          </div>
+          <p class="hint" id="cap-help">Use the installed length covered by one cap in your layout. For an alternating cap pattern, use the average installed coverage per piece for that pattern.</p>
+        </fieldset>
+      </fieldset>
+
+      <p class="error" id="form-error" role="alert" hidden></p>
+      <div class="actions">
+        <button type="submit" class="button primary" id="calculate" disabled>Calculate wall blocks</button>
+        <button type="reset" class="button plain" id="reset" disabled>Reset</button>
+      </div>
+      <noscript><p>Enable JavaScript to use the worksheet, or use the formulas below.</p></noscript>
+    </form>
+
+    <aside class="card jm-card result-card" id="results" aria-labelledby="results-title" tabindex="-1">
+      <h2 id="results-title">Your retaining wall order</h2>
+      <p id="result-placeholder" class="muted">Calculate your estimate to see blocks per course, total blocks, and any caps or pallets you’ll buy.</p>
+
+      <div id="result-details" hidden>
+        <div class="quantity">
+          <span>Wall blocks to buy</span>
+          <strong id="purchase-count"></strong>
+          <span id="purchase-note"></span>
+        </div>
+
+        <dl class="totals">
+          <div><dt>Total wall length</dt><dd id="total-length"></dd></div>
+          <div><dt>Blocks before allowance</dt><dd id="base-blocks"></dd></div>
+          <div><dt>Block allowance</dt><dd id="block-allowance-result"></dd></div>
+          <div id="block-target-row" hidden><dt>Blocks needed before pallet rounding</dt><dd id="block-target"></dd></div>
+          <div id="cap-base-row" hidden><dt>Caps before allowance</dt><dd id="base-caps"></dd></div>
+          <div id="cap-order-row" hidden><dt>Caps to buy</dt><dd id="purchase-caps"></dd></div>
+          <div id="cap-allowance-row" hidden><dt>Cap allowance</dt><dd id="cap-allowance-result"></dd></div>
+        </dl>
+
+        <h3>Count by wall section</h3>
+        <ol id="section-breakdown" class="breakdown"></ol>
+
+        <section id="cost-section" class="cost-section" aria-labelledby="cost-title" hidden>
+          <h3 id="cost-title">Material cost</h3>
+          <dl class="totals">
+            <div id="block-cost-row" hidden><dt>Wall blocks</dt><dd id="block-cost"></dd></div>
+            <div id="cap-cost-row" hidden><dt>Caps</dt><dd id="cap-cost"></dd></div>
+            <div id="combined-cost-row" hidden><dt>Blocks and caps</dt><dd id="combined-cost"></dd></div>
+          </dl>
+          <p class="hint">Costs use the quantities purchased. Add other materials, delivery, tax, and labor from your project quote.</p>
+        </section>
+
+        <button type="button" class="button secondary" id="print-result">Print estimate</button>
+      </div>
+    </aside>
+  </div>
+
+  <div class="wrap guide">
+    <section class="card content" id="method" aria-labelledby="method-title">
+      <h2 id="method-title">How to calculate how many retaining wall blocks you need</h2>
+
+      <h3>Measure each wall section and count courses</h3>
+      <p>Measure each run along the installed face of the wall blocks. Enter the planned number of courses, including any buried courses, or enter the full block stack height in inches. If part of the lowest course will be below grade, use the full bottom-to-top stack measurement so its height is counted once.</p>
+      <p>For a stepped retaining wall, start a new section where the course count changes. Use net run lengths for adjacent sections so you don’t count a shared corner twice. Count specialty corner, end, or base units from the product layout. When those units replace ordinary blocks in a course, account for the positions they replace.</p>
+
+      <div class="formula">
+        <p><strong>Blocks per course</strong> = round up [(wall section length in ft × 12) ÷ installed block length in inches]</p>
+        <p><strong>Courses from height</strong> = round up [full block stack height ÷ installed course height]</p>
+        <p><strong>Wall blocks before allowance</strong> = sum of (blocks per course × courses) for all sections</p>
+      </div>
+
+      <p>Rounding each course counts enough full units to fill the run without reusing offcuts from another course. On a detailed layout with reusable offcuts or half blocks, reconcile the count against the manufacturer’s pattern. The physical wall height will follow the installed course increments shown in your layout.</p>
+
+      <h3>Count top caps separately</h3>
+      <p>Measure each continuous cap run. Divide by the installed coverage of one cap and round up. For angled caps or alternating pieces, use the coverage length the supplier specifies for that layout. When a cap run continues across two worksheet sections, you can enter the full capped length on one section and zero on the other to avoid rounding twice.</p>
+
+      <div class="formula">
+        <p><strong>Caps per run</strong> = round up [(cap run length in ft × 12) ÷ installed cap coverage in inches]</p>
+        <p><strong>Units to buy</strong> = round up [sum of units × (1 + extra % ÷ 100)]</p>
+        <p><strong>Full wall-block pallets</strong> = round up [wall blocks to buy ÷ blocks per pallet]</p>
+      </div>
+
+      <p>Use your block system’s layout and project plans for dimensions, buried courses, and any special units. Use this worksheet for purchasing quantities.</p>
+
+      <div class="next-tools">
+        <h3>Estimate related materials</h3>
+        <p>Have the aggregate dimensions from your plan? Enter them in the <a href={calculatorHref('gravel')}>gravel calculator</a> to estimate volume and tonnage.</p>
+        <p>Adding a path or patio alongside the wall? Use the <a href={calculatorHref('paver')}>{calculators.paver.label}</a> to estimate paving units.</p>
+      </div>
+    </section>
+
+    <section class="card content" id="worked-example" aria-labelledby="example-title">
+      <h2 id="example-title">Worked example for a stepped retaining wall</h2>
+      <p>The example uses blocks that cover 16 inches along the wall and rise 6 inches per course, with caps that cover 18 inches each. Both section heights include the full block stack below the caps.</p>
+
+      <div class="table-scroll" tabindex="0" role="region" aria-label="Retaining wall example calculations">
+        <table>
+          <caption>Section counts before adding allowances</caption>
+          <thead>
+            <tr>
+              <th scope="col">Section</th>
+              <th scope="col">Length</th>
+              <th scope="col">Courses</th>
+              <th scope="col">Blocks per course</th>
+              <th scope="col">Wall blocks</th>
+              <th scope="col">Caps</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr><th scope="row">1</th><td>24 ft</td><td>6</td><td>18</td><td>108</td><td>16</td></tr>
+            <tr><th scope="row">2</th><td>10.5 ft</td><td>4</td><td>8</td><td>32</td><td>7</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <ol class="example-steps">
+        <li>140 wall blocks × 1.05 = <strong>147 wall blocks</strong> with allowance.</li>
+        <li>147 ÷ 40 blocks per pallet rounds up to <strong>4 pallets, or 160 blocks</strong>.</li>
+        <li>23 cap blocks × 1.10 = 25.3, which rounds up to <strong>26 caps</strong>.</li>
+        <li>At $5.25 per wall block and $4.75 per cap, the order costs <strong>$963.50</strong> for those materials.</li>
+      </ol>
+    </section>
+
+    <section class="card content" id="faq" aria-labelledby="faq-title">
+      <h2 id="faq-title">Retaining wall block calculator questions</h2>
+
+      <details>
+        <summary>How many retaining wall blocks do I need per linear foot?</summary>
+        <p>Divide 12 by the block’s installed face length in inches to get the average per foot in one course. A 16-inch block averages 0.75 blocks per linear foot. Multiply by the entire run length and round up to get the order quantity for that course.</p>
+      </details>
+      <details>
+        <summary>How many blocks do I need for a 20-foot retaining wall?</summary>
+        <p>A 20-foot run takes 15 blocks per course if each block covers 16 inches. With five total courses, the base count is 75 wall blocks. A 5% allowance brings the order to 79 before any full-pallet rounding.</p>
+      </details>
+      <details>
+        <summary>Do I include the buried course in the wall height?</summary>
+        <p>Yes. Include all block courses specified for that section, including the buried blockwork. If you enter the total planned courses directly, include them in that total.</p>
+      </details>
+      <details>
+        <summary>Can I count retaining wall caps by square footage?</summary>
+        <p>Use linear feet along the top of the wall that will receive caps. Divide by the installed coverage of each cap. A cap can have a different length from the wall block beneath it.</p>
+      </details>
+      <details>
+        <summary>How do I estimate blocks for a curved retaining wall?</summary>
+        <p>Measure along the curve where the blocks will sit. Use the supplier’s coverage for the selected orientation and radius. If different courses follow different lengths, estimate those courses as separate runs and check the count against the manufacturer’s layout.</p>
+      </details>
+    </section>
+
+    <section class="card content" aria-labelledby="sources-heading">
+      <h2 id="sources-heading">Manufacturer estimating references</h2>
+      <ul>
+        {references.map(({ label, href }) => <li><a href={href}>{label}</a></li>)}
+      </ul>
+    </section>
+  </div>
+
+  <template id="section-template">
+    <fieldset class="section" data-section>
+      <legend data-section-title>Wall section</legend>
+      <div class="fields">
+        <label>
+          Wall run length (ft)
+          <input data-run type="number" inputmode="decimal" min="0.001" max="10000" step="any" required />
+        </label>
+        <label>
+          Count courses using
+          <select data-method>
+            <option value="height">Full block stack height</option>
+            <option value="courses">Planned course count</option>
+          </select>
+        </label>
+        <label>
+          <span data-stack-label>Full block stack height (in)</span>
+          <input data-stack type="number" inputmode="decimal" min="0.001" max="100000" step="any" required aria-describedby="section-help" />
+        </label>
+        <label data-cap-override hidden>
+          Cap run length (ft)
+          <input data-cap-run type="number" inputmode="decimal" min="0" max="10000" step="any" placeholder="Blank uses wall length" disabled />
+          <span class="field-hint">Enter 0 to skip caps for this section.</span>
+        </label>
+      </div>
+      <button type="button" class="button plain remove" data-remove>Remove wall section</button>
+    </fieldset>
+  </template>
+</Layout>
+
+<script>
+      const form = document.querySelector<HTMLFormElement>("#wall-form")!;
+      const sections = document.getElementById("sections")!;
+      const template = document.querySelector<HTMLTemplateElement>("#section-template")!;
+      const includeCaps = document.querySelector<HTMLInputElement>("#include-caps")!;
+      const capFields = document.querySelector<HTMLFieldSetElement>("#cap-fields")!;
+      const addButton = document.querySelector<HTMLButtonElement>("#add-section")!;
+      const exampleButton = document.querySelector<HTMLButtonElement>("#load-example")!;
+      const calculateButton = document.querySelector<HTMLButtonElement>("#calculate")!;
+      const resetButton = document.querySelector<HTMLButtonElement>("#reset")!;
+      const exampleNote = document.getElementById("example-note")!;
+
+      const results = document.getElementById("results")!;
+      const placeholder = document.getElementById("result-placeholder")!;
+      const resultDetails = document.getElementById("result-details")!;
+      const breakdown = document.getElementById("section-breakdown")!;
+      const error = document.getElementById("form-error")!;
+
+      const whole = new Intl.NumberFormat("en-US", { maximumFractionDigits: 0 });
+      const decimal = new Intl.NumberFormat("en-US", { maximumFractionDigits: 3 });
+      const currency = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" });
+
+      function readNumber(id: string) {
+        const field = document.getElementById(id) as HTMLInputElement;
+        return field.value === "" ? undefined : field.valueAsNumber;
+      }
+
+      function setText(id: string, value: string) {
+        document.getElementById(id)!.textContent = value;
+      }
+
+      function setHidden(id: string, hidden: boolean) {
+        document.getElementById(id)!.hidden = hidden;
+      }
+
+      function countText(count: number, unit: string) {
+        return `${whole.format(count)} ${unit}${count === 1 ? "" : "s"}`;
+      }
+
+      function ceilUnits(value: number) {
+        const nearest = Math.round(value);
+        const tolerance = value * Number.EPSILON * 4;
+        // Keep exact whole-unit boundaries stable after unit conversions.
+        return nearest > 0 && Math.abs(value - nearest) <= tolerance
+          ? nearest
+          : Math.ceil(value);
+      }
+
+      function clearResult(message = "Calculate your estimate to see blocks per course, total blocks, and any caps or pallets you’ll buy.") {
+        resultDetails.hidden = true;
+        placeholder.hidden = false;
+        placeholder.textContent = message;
+        error.hidden = true;
+        error.textContent = "";
+      }
+
+      function sectionRows() {
+        return Array.from(sections.querySelectorAll<HTMLFieldSetElement>("[data-section]"));
+      }
+
+      function numberSections() {
+        const rows = sectionRows();
+        rows.forEach((row, index) => {
+          const title = `Wall section ${index + 1}`;
+          row.querySelector("[data-section-title]")!.textContent = title;
+          const remove = row.querySelector<HTMLButtonElement>("[data-remove]")!;
+          remove.hidden = rows.length === 1;
+          remove.setAttribute("aria-label", `Remove ${title.toLowerCase()}`);
+        });
+      }
+
+      function syncSection(row: HTMLFieldSetElement) {
+        const method = row.querySelector<HTMLSelectElement>("[data-method]")!;
+        const stack = row.querySelector<HTMLInputElement>("[data-stack]")!;
+        const useCourses = method.value === "courses";
+
+        row.querySelector("[data-stack-label]")!.textContent = useCourses
+          ? "Total planned courses"
+          : "Full block stack height (in)";
+        stack.min = useCourses ? "1" : "0.001";
+        stack.step = useCourses ? "1" : "any";
+        row.querySelector<HTMLElement>("[data-cap-override]")!.hidden = !includeCaps.checked;
+        row.querySelector<HTMLInputElement>("[data-cap-run]")!.disabled = !includeCaps.checked;
+      }
+
+      function syncCaps() {
+        capFields.hidden = !includeCaps.checked;
+        capFields.disabled = !includeCaps.checked;
+        sectionRows().forEach(syncSection);
+      }
+
+      function addSection() {
+        const row = template.content.firstElementChild!.cloneNode(true) as HTMLFieldSetElement;
+        const method = row.querySelector<HTMLSelectElement>("[data-method]")!;
+        method.addEventListener("change", () => {
+          row.querySelector<HTMLInputElement>("[data-stack]")!.value = "";
+          syncSection(row);
+        });
+
+        row.querySelector<HTMLButtonElement>("[data-remove]")!.addEventListener("click", () => {
+          row.remove();
+          numberSections();
+          clearResult();
+          exampleNote.hidden = true;
+          addButton.focus();
+        });
+
+        sections.append(row);
+        syncSection(row);
+        numberSections();
+        return row;
+      }
+
+      function estimateSection(row: HTMLFieldSetElement, blockLength: number, courseHeight: number, capLength?: number) {
+        const run = row.querySelector<HTMLInputElement>("[data-run]")!.valueAsNumber;
+        const stack = row.querySelector<HTMLInputElement>("[data-stack]")!.valueAsNumber;
+        const useCourses = row.querySelector<HTMLSelectElement>("[data-method]")!.value === "courses";
+        const courses = useCourses ? stack : ceilUnits(stack / courseHeight);
+        const perCourse = ceilUnits(run * 12 / blockLength);
+
+        const capRun = row.querySelector<HTMLInputElement>("[data-cap-run]")!;
+        const cappedLength = capRun.value === "" ? run : capRun.valueAsNumber;
+        const caps = capLength === undefined ? 0 : ceilUnits(cappedLength * 12 / capLength);
+
+        return { run, courses, perCourse, blocks: perCourse * courses, caps };
+      }
+
+      function formatPrice(cents: number) {
+        return Number.isSafeInteger(cents) ? currency.format(cents / 100) : "Exceeds estimate range";
+      }
+
+      function showCosts(blocks: number, caps: number) {
+        const blockPrice = readNumber("block-price");
+        const capPrice = caps > 0 ? readNumber("cap-price") : undefined;
+        const blockCents = blockPrice === undefined ? undefined : blocks * Math.round(blockPrice * 100);
+        const capCents = capPrice === undefined ? undefined : caps * Math.round(capPrice * 100);
+
+        setHidden("cost-section", blockCents === undefined && capCents === undefined);
+        setHidden("block-cost-row", blockCents === undefined);
+        setHidden("cap-cost-row", capCents === undefined);
+        setHidden("combined-cost-row", blockCents === undefined || capCents === undefined);
+
+        if (blockCents !== undefined) setText("block-cost", formatPrice(blockCents));
+        if (capCents !== undefined) setText("cap-cost", formatPrice(capCents));
+        if (blockCents !== undefined && capCents !== undefined) {
+          setText("combined-cost", formatPrice(blockCents + capCents));
+        }
+      }
+
+      form.addEventListener("submit", (event) => {
+        event.preventDefault();
+        clearResult();
+
+        const blockLength = readNumber("block-length")!;
+        const courseHeight = readNumber("course-height")!;
+        const capLength = includeCaps.checked ? readNumber("cap-length")! : undefined;
+        const counts = sectionRows().map((row) => estimateSection(row, blockLength, courseHeight, capLength));
+
+        const length = counts.reduce((sum, { run }) => sum + run, 0);
+        const baseBlocks = counts.reduce((sum, { blocks }) => sum + blocks, 0);
+        const baseCaps = counts.reduce((sum, { caps }) => sum + caps, 0);
+        const blockWaste = readNumber("block-waste")!;
+        const capWaste = includeCaps.checked ? readNumber("cap-waste")! : 0;
+        const neededBlocks = ceilUnits(baseBlocks * (1 + blockWaste / 100));
+        const neededCaps = ceilUnits(baseCaps * (1 + capWaste / 100));
+
+        const palletSize = readNumber("pallet-size");
+        const pallets = palletSize === undefined ? undefined : ceilUnits(neededBlocks / palletSize);
+        const orderBlocks = palletSize === undefined || pallets === undefined ? neededBlocks : pallets * palletSize;
+
+        if (![baseBlocks, baseCaps, orderBlocks, neededCaps].every(Number.isSafeInteger)) {
+          error.hidden = false;
+          error.textContent = "The quantities exceed the worksheet’s estimate range. Check the dimensions or split the wall into smaller orders.";
+          return;
+        }
+
+        setText("purchase-count", countText(orderBlocks, "block"));
+        setText("purchase-note", pallets === undefined
+          ? "Whole units with allowance"
+          : `${countText(pallets, "pallet")} of ${whole.format(palletSize!)} blocks`);
+        setText("total-length", `${decimal.format(length)} ft`);
+        setText("base-blocks", whole.format(baseBlocks));
+        setText("block-allowance-result", `${decimal.format(blockWaste)}%`);
+        setText("block-target", whole.format(neededBlocks));
+        setHidden("block-target-row", pallets === undefined);
+
+        setText("base-caps", whole.format(baseCaps));
+        setText("purchase-caps", countText(neededCaps, "cap"));
+        setText("cap-allowance-result", `${decimal.format(capWaste)}%`);
+        for (const id of ["cap-base-row", "cap-order-row", "cap-allowance-row"]) {
+          setHidden(id, !includeCaps.checked);
+        }
+
+        const items = counts.map(({ run, courses, perCourse, blocks, caps }, index) => {
+          const item = document.createElement("li");
+          const section = document.createElement("strong");
+          section.textContent = `Section ${index + 1} · ${decimal.format(run)} ft`;
+          const quantity = document.createElement("span");
+          const capText = includeCaps.checked ? `, ${countText(caps, "cap")}` : "";
+          quantity.textContent = `${countText(courses, "course")} × ${countText(perCourse, "block")} = ${countText(blocks, "block")}${capText}`;
+          item.append(section, quantity);
+          return item;
+        });
+
+        breakdown.replaceChildren(...items);
+        showCosts(orderBlocks, neededCaps);
+        placeholder.hidden = true;
+        resultDetails.hidden = false;
+        results.focus();
+      });
+
+      includeCaps.addEventListener("change", syncCaps);
+
+      form.addEventListener("input", () => {
+        exampleNote.hidden = true;
+        clearResult("Calculate again to apply your changes.");
+      });
+
+      addButton.addEventListener("click", () => {
+        exampleNote.hidden = true;
+        clearResult();
+        addSection().querySelector<HTMLInputElement>("[data-run]")!.focus();
+      });
+
+      exampleButton.addEventListener("click", () => {
+        const values = {
+          "block-length": "16",
+          "course-height": "6",
+          "block-waste": "5",
+          "pallet-size": "40",
+          "block-price": "5.25",
+          "cap-length": "18",
+          "cap-waste": "10",
+          "cap-price": "4.75",
+        };
+        for (const [id, value] of Object.entries(values)) {
+          (document.getElementById(id) as HTMLInputElement).value = value;
+        }
+
+        includeCaps.checked = true;
+        sections.replaceChildren();
+
+        const first = addSection();
+        first.querySelector<HTMLInputElement>("[data-run]")!.value = "24";
+        first.querySelector<HTMLInputElement>("[data-stack]")!.value = "36";
+
+        const second = addSection();
+        second.querySelector<HTMLInputElement>("[data-run]")!.value = "10.5";
+        second.querySelector<HTMLSelectElement>("[data-method]")!.value = "courses";
+        second.querySelector<HTMLInputElement>("[data-stack]")!.value = "4";
+
+        syncCaps();
+        exampleNote.hidden = false;
+        form.requestSubmit();
+      });
+
+      form.addEventListener("reset", () => {
+        window.setTimeout(() => {
+          sections.replaceChildren();
+          addSection();
+          syncCaps();
+          exampleNote.hidden = true;
+          clearResult();
+        }, 0);
+      });
+
+      document.getElementById("print-result")!.addEventListener("click", () => window.print());
+
+      addSection();
+      syncCaps();
+      for (const button of [addButton, exampleButton, calculateButton, resetButton]) {
+        button.disabled = false;
+      }
+    </script>
+
+    <style>
+      :global(*) { box-sizing: border-box; }
+      :global(html) { background: #f6f5ef; color-scheme: light; scroll-padding-top: 1rem; }
+      :global(body) {
+        margin: 0;
+        color: #202c24;
+        font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+        line-height: 1.6;
+      }
+      :global([hidden]) { display: none !important; }
+      :global(:focus-visible) { outline: 3px solid #9d5515; outline-offset: 3px; }
+      a { color: #28533a; text-underline-offset: 0.19em; }
+      .wrap { width: min(100% - 2rem, 72rem); margin-inline: auto; }
+
+      .worksheet {
+        display: grid;
+        grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr);
+        align-items: start;
+        gap: 1.25rem;
+        margin-block: 1.4rem;
+      }
+      .card {
+        min-width: 0;
+        padding: clamp(1rem, 3vw, 1.65rem);
+        border: 1px solid #dce1d8;
+        border-radius: 1rem;
+        background: #fff;
+        box-shadow: 0 0.35rem 1.1rem #1c2b2309;
+      }
+      .panel-heading {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: space-between;
+        align-items: center;
+        gap: 0.6rem;
+        margin-bottom: 0.85rem;
+      }
+      .panel-heading h2 { margin: 0; }
+      h2, h3, legend { line-height: 1.25; font-weight: 800; }
+      h2 { margin: 0 0 0.7rem; font-size: clamp(1.32rem, 3vw, 1.65rem); }
+      h3 { margin: 0 0 0.4rem; font-size: 1.12rem; }
+      p { margin: 0 0 0.85rem; }
+      .muted, .hint, .field-hint { color: #48564c; }
+      .hint { font-size: 0.91rem; }
+      .field-hint { display: block; margin-top: 0.25rem; font-size: 0.82rem; font-weight: 500; }
+      .fields + .hint { margin: 0.45rem 0 0; }
+      fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
+      .form-section { margin-top: 1.2rem; padding-top: 0.45rem; }
+      .form-section > legend { font-size: 1.12rem; }
+      .fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.7rem; }
+      #sections { display: grid; gap: 0.8rem; margin-bottom: 0.65rem; }
+      .section { padding: 0.7rem 0.85rem; border: 1px solid #dce1d8; border-radius: 0.7rem; background: #f6f7f3; }
+      .section > legend { padding-inline: 0.35rem; }
+      label { display: block; font-size: 0.92rem; font-weight: 700; }
+      input[type="number"], select {
+        display: block;
+        width: 100%;
+        min-width: 0;
+        min-height: 2.75rem;
+        margin-top: 0.3rem;
+        padding: 0.5rem 0.6rem;
+        border: 1px solid #8a988d;
+        border-radius: 0.55rem;
+        color: inherit;
+        background: #fff;
+        font: inherit;
+        font-size: 1rem;
+        font-weight: 500;
+      }
+      .checkbox { display: inline-flex; align-items: center; min-height: 2.75rem; gap: 0.55rem; }
+      .checkbox input { width: 1.15rem; height: 1.15rem; margin: 0; accent-color: #28533a; }
+      .cap-fields { margin-top: 0.4rem; }
+
+      .actions { display: flex; flex-wrap: wrap; gap: 0.55rem; margin-top: 0.9rem; }
+      .button {
+        min-height: 2.75rem;
+        padding: 0.5rem 0.85rem;
+        border: 1px solid transparent;
+        border-radius: 0.55rem;
+        font: inherit;
+        font-weight: 750;
+        cursor: pointer;
+      }
+      .button:disabled { opacity: 0.55; cursor: default; }
+      .primary { color: #fff; background: #1c2b23; }
+      .primary:hover:not(:disabled) { background: #2d4938; }
+      .secondary { border-color: #aebcaf; color: #24442f; background: #f6f7f3; }
+      .plain { color: #274b34; background: transparent; }
+      .secondary:hover:not(:disabled), .plain:hover:not(:disabled) { background: #e8eee7; }
+      .remove { margin-top: 0.3rem; padding-inline: 0.4rem; font-size: 0.88rem; }
+      .example-note { padding: 0.65rem 0.8rem; border-radius: 0.6rem; background: #eef2e9; font-size: 0.92rem; }
+      .error { margin-top: 0.9rem; padding: 0.65rem 0.8rem; border-left: 3px solid #a22d23; background: #fceeea; color: #7c261d; }
+
+      .result-card { border-top: 0.24rem solid #f0b366; }
+      .quantity { padding: 0.8rem 1rem; border-radius: 0.65rem; background: #f0b366; overflow-wrap: anywhere; }
+      .quantity strong {
+        display: block;
+        padding-block: 0.15rem;
+        font-size: clamp(1.75rem, 5vw, 2.7rem);
+        line-height: 1.12;
+        letter-spacing: -0.045em;
+      }
+      .quantity span { font-weight: 700; }
+      .totals { margin: 0.6rem 0 1rem; }
+      .totals > div {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) minmax(0, 0.85fr);
+        gap: 0.5rem;
+        padding-block: 0.4rem;
+        border-bottom: 1px solid #e1e6df;
+      }
+      .totals dd { margin: 0; text-align: right; font-weight: 750; overflow-wrap: anywhere; }
+      .breakdown { margin: 0.45rem 0 0.85rem; padding-left: 1.5rem; }
+      .breakdown :global(li + li) { margin-top: 0.45rem; }
+      .breakdown :global(span) { display: block; font-size: 0.92rem; }
+      .cost-section { padding-top: 0.45rem; }
+
+      .guide { display: grid; gap: 1rem; margin-block: 0 2.5rem; }
+      .content h3 { margin-top: 1.1rem; }
+      .content > :last-child { margin-bottom: 0; }
+      .formula, .next-tools {
+        padding: 0.65rem 0.85rem;
+        margin: 0 0 0.85rem;
+        border-left: 3px solid #bf7633;
+        border-radius: 0 0.5rem 0.5rem 0;
+        background: #f6f5ef;
+      }
+      .formula p { margin: 0.25rem 0; }
+      .next-tools h3 { margin-top: 0; }
+      .next-tools p:last-child { margin-bottom: 0; }
+      .table-scroll { overflow-x: auto; margin-bottom: 0.85rem; }
+      table { width: 100%; min-width: 36rem; border-collapse: collapse; }
+      caption { padding-bottom: 0.35rem; text-align: left; color: #48564c; font-size: 0.9rem; }
+      th, td { padding: 0.5rem 0.65rem; border-bottom: 1px solid #dce1d8; text-align: left; }
+      thead { background: #eef2e9; }
+      .example-steps { padding-left: 1.45rem; }
+      .example-steps li + li { margin-top: 0.35rem; }
+      .content details { padding-block: 0.65rem; border-top: 1px solid #dce1d8; }
+      .content details p { margin: 0.4rem 0 0; }
+      summary { cursor: pointer; font-weight: 750; }
+
+      .sr-only {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+        white-space: nowrap;
+      }
+
+      @media (max-width: 49rem) {
+        .worksheet { grid-template-columns: minmax(0, 1fr); }
+      }
+
+      @media (max-width: 31rem) {
+        .fields { grid-template-columns: minmax(0, 1fr); }
+      }
+
+      @media print {
+        :global(html), :global(body) { background: #fff; }
+        .site-header, .jm-breadcrumb, .site-footer, .skip, form, .guide, #print-result { display: none !important; }
+        .wrap { width: 100%; }
+        .worksheet { display: block; margin: 0; }
+        .result-card { border: 0; padding: 0; box-shadow: none; }
+        .quantity { border: 1px solid #777; background: #fff; }
+      }
+    </style>

@@ -1,0 +1,40 @@
+---
+interface Props {
+  breadcrumb: { label: string; href: string }[];
+  category?: { label: string; href: string };
+  worksheet: boolean;
+  heading: string;
+  intro: string;
+}
+
+const { breadcrumb, category, worksheet, heading, intro } = Astro.props;
+---
+<section class="jm-hero" aria-labelledby="page-title">
+  <div class="jm-wrap jm-hero-inner">
+    <div>
+      {breadcrumb.length > 0 && (
+        <nav class="jm-breadcrumb" aria-label="Breadcrumb">
+          <ol>
+            {breadcrumb.map(({ label, href }, index) => (
+              <li>
+                {index === breadcrumb.length - 1
+                  ? <span aria-current="page">{label}</span>
+                  : <a href={href}>{label}</a>}
+              </li>
+            ))}
+          </ol>
+        </nav>
+      )}
+      {breadcrumb.length === 0 && category && (
+        <a class="jm-category" href={category.href}>{category.label}</a>
+      )}
+      <h1 id="page-title">{heading}</h1>
+      <p>{intro}</p>
+    </div>
+    {worksheet && (
+      <nav class="jm-hero-links" aria-label="On this page">
+        <a href="#faq">FAQs <span aria-hidden="true">↓</span></a>
+      </nav>
+    )}
+  </div>
+</section>

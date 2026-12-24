@@ -1,0 +1,579 @@
+---
+import Layout from '../../../layouts/Layout.astro';
+import { calculatorHref } from '../../../lib/calculators';
+import LoadExample from '../../../components/LoadExample.astro';
+
+const title = 'Fence Calculator: Posts, Panels & Gate Layout | Jobsite Math';
+
+const description =
+  'Calculate fence posts and sections for a straight run. Set gate openings, plan post spacing, and print a post layout with measurements from the starting post.';
+---
+
+<Layout current="fence" heading={"Fence calculator"} intro={"Count posts and sections, place your gates, and get a layout you can take into the field."} {title} {description}>
+  <section class="wrap calculator jm-worksheet" id="calculator" tabindex="-1" aria-labelledby="calculator-title">
+    <form id="fence-form" class="panel jm-card" novalidate>
+      <div class="panel-heading">
+        <div>
+          <h2 id="calculator-title">Measure your fence run</h2>
+          <p>Start with one straight run between two end posts.</p>
+        </div>
+        <LoadExample id="example" />
+      </div>
+
+      <fieldset>
+        <legend>Run dimensions</legend>
+        <div class="fields">
+          <label>
+            Run length (ft)
+            <input name="length" type="number" min="0" step="any" aria-describedby="length-help" />
+          </label>
+          <label>
+            Maximum post spacing (ft)
+            <input name="spacing" type="number" min="0" step="any" aria-describedby="spacing-help" />
+          </label>
+          <label>
+            Actual post width along the run (in)
+            <input name="width" type="number" min="0" step="any" aria-describedby="width-help" />
+          </label>
+        </div>
+
+        <p class="hint" id="length-help">Measure from the center of the first end post to the center of the last.</p>
+        <p class="hint" id="spacing-help">Use your fence system’s maximum center-to-center spacing. This planner divides each stretch into equal sections.</p>
+        <p class="hint" id="width-help">Measure the actual width of the post face along the fence line. This worksheet assumes every post has that same width.</p>
+      </fieldset>
+
+      <details class="options" id="gate-options">
+        <summary>Gate openings</summary>
+        <p class="hint" id="gate-help">Measure along the run from the first end post’s center to the near inside face of the gate opening. Enter the clear opening required by your gate manufacturer, including any hardware clearance they specify.</p>
+        <div id="gate-rows"></div>
+        <button type="button" class="secondary" id="add-gate">
+          <span aria-hidden="true">+</span> Add gate
+        </button>
+      </details>
+
+      <div class="actions">
+        <button type="submit" class="primary">Calculate fence layout</button>
+        <button type="reset" class="text-button">Reset</button>
+      </div>
+
+      <p id="errors" class="errors" role="alert" hidden></p>
+      <noscript><p>Enable JavaScript to generate the layout. The calculation method is below.</p></noscript>
+    </form>
+
+    <aside class="panel jm-card result-panel" aria-labelledby="result-title">
+      <h2 id="result-title" tabindex="-1">Your fence estimate</h2>
+      <p class="hint" id="empty">Enter your run dimensions to calculate posts and sections.</p>
+
+      <div id="results" hidden>
+        <div class="headline">
+          <strong id="post-count"></strong><span>posts total</span>
+        </div>
+        <dl class="result-list">
+          <div><dt>Fence sections</dt><dd id="section-count"></dd></div>
+          <div><dt>Gate openings</dt><dd id="gate-count"></dd></div>
+          <div><dt>Line posts</dt><dd id="line-count"></dd></div>
+          <div><dt>Unique gate posts</dt><dd id="gate-post-count"></dd></div>
+          <div><dt>Longest fence section, on center</dt><dd id="max-spacing"></dd></div>
+        </dl>
+        <p class="hint">The total includes both end posts. If a gate uses an end post, that post is counted once.</p>
+
+        <div class="actions result-actions">
+          <a class="secondary" href="#layout">View post layout</a>
+          <button type="button" class="secondary" id="print">Print layout</button>
+        </div>
+      </div>
+
+      <p class="privacy">Your measurements stay in this browser.</p>
+    </aside>
+
+    <section class="panel layout-panel" id="layout" aria-labelledby="layout-title" hidden>
+      <h2 id="layout-title">Fence post layout</h2>
+      <p class="hint" id="layout-note"></p>
+
+      <div class="diagram" id="diagram" aria-hidden="true"></div>
+      <div class="diagram-labels" aria-hidden="true">
+        <span>Start</span>
+        <span id="diagram-end"></span>
+      </div>
+
+      <div class="table-scroll" role="region" tabindex="0" aria-label="Post locations and section widths">
+        <table>
+          <caption>All stations are measured from the center of the starting post.</caption>
+          <thead>
+            <tr>
+              <th scope="col">Post</th>
+              <th scope="col">Type</th>
+              <th scope="col">Station</th>
+              <th scope="col">Span before post</th>
+              <th scope="col">Center spacing</th>
+              <th scope="col">Clear width</th>
+            </tr>
+          </thead>
+          <tbody id="layout-rows"></tbody>
+        </table>
+      </div>
+
+      <p class="hint">Clear width is the distance between post faces. Confirm panel fit, rail insertion, and bracket clearances before cutting.</p>
+    </section>
+
+    <p class="sr-only" id="status" role="status"></p>
+  </section>
+
+  <section class="wrap method" id="method" aria-labelledby="method-title">
+    <div>
+      <p class="eyebrow">Calculation method</p>
+      <h2 id="method-title">How to calculate fence posts and sections</h2>
+      <ol>
+        <li><strong>Set the fixed posts.</strong> Start with the two end posts. Add the posts that define each required gate opening.</li>
+        <li><strong>Divide the stretches between fixed posts.</strong> Divide each stretch by the maximum center-to-center spacing and round up to get the number of fence sections. Divide the stretch by that section count to space the posts evenly.</li>
+        <li><strong>Check the clear width.</strong> For posts of equal width, subtract one actual post width from the center-to-center distance. Use your manufacturer’s fit dimensions to turn that measurement into a purchase or cut list.</li>
+      </ol>
+      <p>See the <a href="https://pdf.lowes.com/productdocuments/4c7ce1c9-eda6-485e-b783-3bb1015f4e9d/64371007.pdf#page=3">fence installation guide’s center-to-center measurements</a> and <a href="https://www.jerith.com/site-documents/contractor-resources/product-documents/Aluminum%20Fence%20Installation.pdf#page=2">Jerith’s gate-opening instructions</a>.</p>
+    </div>
+
+    <aside class="example-card">
+      <h3>Worked example</h3>
+      <p>A <strong>64 ft</strong> run uses posts <strong>3.5 in</strong> wide and a maximum fence spacing of <strong>8 ft</strong>.</p>
+      <p>With a <strong>48 in</strong> clear gate opening starting <strong>24 ft</strong> from the first post center, the two fence stretches need three sections and five sections.</p>
+      <p>The layout uses <strong>10 posts, 8 fence sections, and 1 gate</strong>.</p>
+    </aside>
+  </section>
+
+  <section class="wrap faq" id="faq" aria-labelledby="faq-title">
+    <h2 id="faq-title">Fence calculator FAQs</h2>
+
+    <details>
+      <summary>How many posts do I need for 100 feet of fence?</summary>
+      <p>A straight 100 ft run with no gates and a maximum spacing of 8 ft needs 13 sections and 14 posts. Dividing the run evenly gives about 7.69 ft between post centers.</p>
+    </details>
+
+    <details>
+      <summary>Is a gate’s listed width the same as its clear opening?</summary>
+      <p>Check the installation instructions for your exact gate. The required post opening can differ from the gate leaf width because the hinges and latch take up space.</p>
+    </details>
+
+    <details>
+      <summary>Can I use this for corners and several fence runs?</summary>
+      <p>Calculate each straight run separately. When two runs use the same corner post, count that post once in your combined material total.</p>
+    </details>
+
+    <details>
+      <summary>Can I use this with prefabricated or sloped fence panels?</summary>
+      <p>The planner spaces sections evenly on a straight run. If your product requires fixed spacing, a minimum cut-panel width, or a different layout on a slope, use the system’s installation dimensions when finalizing your plan.</p>
+    </details>
+  </section>
+
+  <section class="wrap related" aria-labelledby="related-title">
+    <h2 id="related-title">Planning gravel along the fence?</h2>
+    <a class="related-card" href={calculatorHref('gravel')}>
+      <span>
+        <strong>Gravel calculator</strong>
+        <span>Estimate material for a border, path, or driveway beside the fence.</span>
+      </span>
+      <span aria-hidden="true">→</span>
+    </a>
+  </section>
+
+  <template id="gate-template">
+    <fieldset class="gate-card">
+      <legend></legend>
+      <div class="fields">
+        <label>
+          Start of clear opening (ft)
+          <input name="gate-start" type="number" min="0" step="any" aria-describedby="gate-help" />
+        </label>
+        <label>
+          Clear opening width (in)
+          <input name="gate-width" type="number" min="0" step="any" aria-describedby="gate-help" />
+        </label>
+      </div>
+      <button class="text-button remove-gate" type="button">Remove gate</button>
+    </fieldset>
+  </template>
+</Layout>
+
+<script>
+  type Opening = { start: number; end: number; label: string };
+  type Post = { station: number; gate: boolean };
+  type Span = { kind: 'Fence section' | 'Gate opening'; centers: number; clear: number };
+
+  const form = document.querySelector<HTMLFormElement>('#fence-form')!;
+  const gateRows = document.getElementById('gate-rows')!;
+  const gateOptions = document.querySelector<HTMLDetailsElement>('#gate-options')!;
+  const template = document.querySelector<HTMLTemplateElement>('#gate-template')!;
+  const addButton = document.querySelector<HTMLButtonElement>('#add-gate')!;
+  const results = document.getElementById('results')!;
+  const layout = document.getElementById('layout')!;
+  const empty = document.getElementById('empty')!;
+  const errors = document.getElementById('errors')!;
+  const status = document.getElementById('status')!;
+  const initialMessage = empty.textContent ?? '';
+  const tolerance = 1e-7;
+  const maxSections = 500;
+  const displayInches = new Intl.NumberFormat('en-US', { maximumFractionDigits: 3 });
+
+  function setText(id: string, value: string) {
+    document.getElementById(id)!.textContent = value;
+  }
+
+  function field(container: ParentNode, name: string) {
+    return container.querySelector<HTMLInputElement>(`[name="${name}"]`)!;
+  }
+
+  function read(input: HTMLInputElement, label: string, allowZero = false) {
+    const value = input.valueAsNumber;
+    if (!Number.isFinite(value) || (allowZero ? value < 0 : value <= 0)) {
+      const disclosure = input.closest('details');
+      if (disclosure) disclosure.open = true;
+      input.focus();
+      throw new Error(`Enter ${allowZero ? 'zero or a positive number' : 'a positive number'} for ${label}.`);
+    }
+    return value;
+  }
+
+  function distance(inches: number) {
+    // Round only for display. Layout arithmetic uses unrounded inches.
+    const rounded = Math.round(inches * 1_000) / 1_000;
+    const feet = Math.floor(rounded / 12);
+    const remainder = rounded - feet * 12;
+    return `${feet} ft ${displayInches.format(remainder)} in`;
+  }
+
+  function invalidate() {
+    if (!results.hidden) empty.textContent = 'Measurements changed. Calculate again to update the layout.';
+    results.hidden = layout.hidden = errors.hidden = true;
+    empty.hidden = false;
+    status.textContent = '';
+  }
+
+  function labelGates() {
+    gateRows.querySelectorAll<HTMLFieldSetElement>('.gate-card').forEach((row, index) => {
+      row.querySelector('legend')!.textContent = `Gate ${index + 1}`;
+      row.querySelector('.remove-gate')!.setAttribute('aria-label', `Remove gate ${index + 1}`);
+    });
+  }
+
+  function addGate(focus = true) {
+    const row = template.content.firstElementChild!.cloneNode(true) as HTMLFieldSetElement;
+
+    row.querySelector('.remove-gate')!.addEventListener('click', () => {
+      row.remove();
+      labelGates();
+      invalidate();
+      addButton.focus();
+    });
+
+    gateRows.append(row);
+    labelGates();
+    if (focus) field(row, 'gate-start').focus();
+    return row;
+  }
+
+  function readOpenings(run: number, width: number): Opening[] {
+    const openings = [...gateRows.querySelectorAll<HTMLFieldSetElement>('.gate-card')]
+      .map((row, index) => {
+        const label = `Gate ${index + 1}`;
+        const nearFace = read(field(row, 'gate-start'), `${label}'s opening start`, true) * 12;
+        const clear = read(field(row, 'gate-width'), `${label}'s clear width`);
+        const start = nearFace - width / 2;
+        const end = nearFace + clear + width / 2;
+
+        if (start < -tolerance || end > run + tolerance) {
+          gateOptions.open = true;
+          field(row, 'gate-start').focus();
+          throw new Error(`${label} needs both post centers within the run. Check its opening position and width.`);
+        }
+
+        return {
+          start: Math.abs(start) <= tolerance ? 0 : start,
+          end: Math.abs(end - run) <= tolerance ? run : end,
+          label,
+        };
+      })
+      .sort((a, b) => a.start - b.start);
+
+    for (let index = 1; index < openings.length; index++) {
+      if (openings[index].start < openings[index - 1].end - tolerance) {
+        gateOptions.open = true;
+        throw new Error(`${openings[index - 1].label} and ${openings[index].label} overlap. Change their positions or widths.`);
+      }
+    }
+
+    return openings;
+  }
+
+  function buildLayout(run: number, limit: number, width: number, openings: Opening[]) {
+    const posts: Post[] = [{ station: 0, gate: false }];
+    const spans: Span[] = [];
+    let sectionCount = 0;
+
+    function appendPost(station: number, kind: Span['kind']) {
+      const centers = station - posts[posts.length - 1].station;
+      spans.push({ kind, centers, clear: centers - width });
+      posts.push({ station, gate: kind === 'Gate opening' });
+    }
+
+    function addFenceTo(end: number) {
+      const start = posts[posts.length - 1].station;
+      const length = end - start;
+      if (length <= tolerance) return;
+
+      const ratio = length / limit;
+      const nearest = Math.round(ratio);
+      const exact = nearest >= 1 && Math.abs(ratio - nearest) <= 4 * Number.EPSILON * ratio;
+      const count = exact ? nearest : Math.max(1, Math.ceil(ratio));
+      const spacing = length / count;
+
+      if (!Number.isSafeInteger(count) || sectionCount + count > maxSections) {
+        throw new Error('This layout exceeds 500 fence sections. Split the project into shorter runs.');
+      }
+      if (spacing <= width + tolerance) {
+        throw new Error('A fence section leaves no clear space between post faces. Adjust the gate location, spacing, or run dimensions.');
+      }
+
+      for (let step = 1; step <= count; step++) {
+        appendPost(step === count ? end : start + spacing * step, 'Fence section');
+      }
+      sectionCount += count;
+    }
+
+    for (const gate of openings) {
+      addFenceTo(gate.start);
+      posts[posts.length - 1].gate = true;
+      appendPost(gate.end, 'Gate opening');
+    }
+
+    addFenceTo(run);
+
+    return {
+      posts,
+      spans,
+      sectionCount,
+      longest: spans.reduce((max, span) => span.kind === 'Fence section' ? Math.max(max, span.centers) : max, 0),
+    };
+  }
+
+  function renderLayout(run: number, plan: ReturnType<typeof buildLayout>) {
+    const rows = document.createDocumentFragment();
+    const markers = document.createDocumentFragment();
+
+    plan.posts.forEach((post, index) => {
+      const previous = plan.spans[index - 1];
+      const endPost = index === 0 || index === plan.posts.length - 1;
+      const type = post.gate ? (endPost ? 'End / gate' : 'Gate') : endPost ? 'End' : 'Line';
+      const row = document.createElement('tr');
+
+      for (const value of [
+        `P${index + 1}`,
+        type,
+        distance(post.station),
+        previous?.kind ?? '—',
+        previous ? distance(previous.centers) : '—',
+        previous ? distance(previous.clear) : '—',
+      ]) {
+        const cell = document.createElement('td');
+        cell.textContent = value;
+        row.append(cell);
+      }
+
+      rows.append(row);
+
+      if (previous?.kind === 'Gate opening') {
+        const band = document.createElement('span');
+        band.className = 'gate-band';
+        band.style.left = `${100 * (post.station - previous.centers) / run}%`;
+        band.style.width = `${100 * previous.centers / run}%`;
+        markers.append(band);
+      }
+
+      const marker = document.createElement('span');
+      marker.className = post.gate ? 'post-mark gate-mark' : 'post-mark';
+      marker.style.left = `${100 * post.station / run}%`;
+      markers.append(marker);
+    });
+
+    document.getElementById('layout-rows')!.replaceChildren(rows);
+    document.getElementById('diagram')!.replaceChildren(markers);
+    setText('diagram-end', distance(run));
+  }
+
+  function calculate() {
+    invalidate();
+
+    try {
+      const run = read(field(form, 'length'), 'run length') * 12;
+      const limit = read(field(form, 'spacing'), 'maximum spacing') * 12;
+      const width = read(field(form, 'width'), 'actual post width');
+
+      if (!Number.isFinite(run) || !Number.isFinite(limit) || run <= width || limit <= width) {
+        throw new Error('Run length and maximum post spacing must each exceed the actual width of one post.');
+      }
+
+      const openings = readOpenings(run, width);
+      const plan = buildLayout(run, limit, width, openings);
+      const gatePosts = plan.posts.filter((post) => post.gate).length;
+      const linePosts = plan.posts.slice(1, -1).filter((post) => !post.gate).length;
+
+      setText('post-count', String(plan.posts.length));
+      setText('section-count', String(plan.sectionCount));
+      setText('gate-count', String(openings.length));
+      setText('line-count', String(linePosts));
+      setText('gate-post-count', String(gatePosts));
+      setText('max-spacing', plan.longest > 0 ? distance(plan.longest) : '—');
+      setText('layout-note', `${distance(run)} run · ${displayInches.format(width)} in posts · ${distance(limit)} maximum on-center spacing`);
+      renderLayout(run, plan);
+
+      results.hidden = layout.hidden = false;
+      empty.hidden = true;
+      status.textContent = `Layout ready. ${plan.posts.length} posts, ${plan.sectionCount} fence sections, and ${openings.length} gate openings.`;
+
+      const heading = document.getElementById('result-title')!;
+      if (heading.getBoundingClientRect().bottom > window.innerHeight) heading.focus();
+    } catch (error) {
+      errors.textContent = error instanceof Error ? error.message : 'Check the measurements and try again.';
+      errors.hidden = false;
+    }
+  }
+
+  addButton.addEventListener('click', () => {
+    addGate();
+    invalidate();
+  });
+
+  form.addEventListener('input', invalidate);
+
+  form.addEventListener('submit', (event) => {
+    event.preventDefault();
+    calculate();
+  });
+
+  form.addEventListener('reset', () => {
+    gateRows.replaceChildren();
+    gateOptions.open = false;
+    invalidate();
+    empty.textContent = initialMessage;
+  });
+
+  document.getElementById('example')!.addEventListener('click', () => {
+    gateRows.replaceChildren();
+    field(form, 'length').value = '64';
+    field(form, 'spacing').value = '8';
+    field(form, 'width').value = '3.5';
+    gateOptions.open = true;
+    const row = addGate(false);
+    field(row, 'gate-start').value = '24';
+    field(row, 'gate-width').value = '48';
+    calculate();
+  });
+
+  document.getElementById('print')!.addEventListener('click', () => window.print());
+
+</script>
+
+<style is:global>
+  :root {
+    --jm-ink: #1c2b23;
+    --jm-muted: #526056;
+    --jm-page: #f6f5ef;
+    --jm-line: #d7dbd0;
+    --jm-accent: #f0b366;
+    --jm-soft: #eef2e9;
+    --jm-radius: 14px;
+    --jm-wrap: 1160px;
+  }
+
+  *, *::before, *::after { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  body { margin: 0; background: var(--jm-page); color: var(--jm-ink); font: 16px/1.55 system-ui, sans-serif; }
+  h1, h2, h3, p, dl { margin: 0; }
+  h1, h2, h3 { line-height: 1.12; letter-spacing: -.035em; }
+  h2 { font-size: clamp(1.5rem, 2.8vw, 2rem); }
+  a { color: inherit; text-underline-offset: .2em; }
+  button, input { font: inherit; }
+  button, summary { cursor: pointer; }
+  :focus-visible { outline: 3px solid #a24913; outline-offset: 3px; }
+
+  .wrap { width: min(calc(100% - 2rem), var(--jm-wrap)); margin-inline: auto; }
+  .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+
+  .calculator { display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr); gap: 1.2rem; align-items: start; }
+  .panel { min-width: 0; padding: clamp(1rem, 3vw, 1.75rem); border: 1px solid var(--jm-line); border-radius: var(--jm-radius); background: #fff; box-shadow: 0 4px 12px #1c2b2309; }
+  .panel-heading { display: flex; justify-content: space-between; gap: .5rem 1rem; flex-wrap: wrap; align-items: flex-start; margin-bottom: 1.15rem; }
+  .panel-heading p, .hint, .privacy { margin-top: .45rem; color: var(--jm-muted); }
+  .hint, .privacy { font-size: .88rem; }
+  fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
+  legend { margin-bottom: .55rem; padding: 0; font-weight: 750; }
+  .fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .75rem; }
+  label { display: block; font-size: .88rem; font-weight: 650; }
+  input { display: block; width: 100%; min-width: 0; min-height: 44px; margin-top: .3rem; padding: .53rem .65rem; border: 1px solid #8c998e; border-radius: 6px; background: #fff; color: var(--jm-ink); font-size: 1rem; }
+  .options { margin-top: 1.15rem; padding-top: .75rem; border-top: 1px solid var(--jm-line); }
+  summary { font-weight: 700; }
+  .gate-card { margin-block: .8rem; padding: .5rem .8rem; border: 1px solid var(--jm-line); border-radius: 8px; background: var(--jm-soft); }
+  .gate-card legend { padding-inline: .3rem; }
+  #add-gate { margin-top: .65rem; }
+
+  .actions { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem; margin-top: 1.15rem; }
+  .primary, .secondary, .text-button { display: inline-flex; align-items: center; gap: .3rem; min-height: 42px; padding: .5rem .85rem; border-radius: 6px; font-weight: 750; }
+  .primary { border: 1px solid var(--jm-ink); background: var(--jm-ink); color: #fff; }
+  .primary:hover { background: #344c3d; }
+  .secondary { border: 1px solid #829386; background: #fff; color: var(--jm-ink); text-decoration: none; }
+  .secondary:hover { background: var(--jm-soft); }
+  .text-button { border: 0; background: transparent; color: #31533f; text-decoration: underline; text-underline-offset: .2em; }
+  .errors { margin-top: .8rem; padding: .65rem .75rem; background: #fceee5; color: #782f17; border-radius: 6px; }
+
+  .result-panel { border-top: 5px solid var(--jm-accent); }
+  .headline { display: flex; align-items: baseline; flex-wrap: wrap; gap: .45rem; padding-block: .75rem; }
+  .headline strong { font-size: clamp(2.3rem, 5vw, 3.6rem); line-height: 1; letter-spacing: -.07em; }
+  .headline span { font-weight: 700; }
+  .result-list div { display: flex; justify-content: space-between; gap: .5rem; border-top: 1px solid var(--jm-line); padding-block: .55rem; font-size: .9rem; }
+  .result-list dt { color: var(--jm-muted); }
+  .result-list dd { margin: 0; text-align: right; font-weight: 700; }
+  .privacy { margin-top: 1rem; }
+  .layout-panel { grid-column: 1 / -1; }
+  .diagram { position: relative; height: 2rem; margin: 1rem .3rem 0; }
+  .diagram::before { content: ''; position: absolute; inset: 14px 0 auto; height: 3px; border-radius: 2px; background: #58816a; }
+  .gate-band { position: absolute; top: 11px; height: 9px; background: var(--jm-accent); }
+  .post-mark { position: absolute; top: 6px; width: 3px; height: 19px; transform: translateX(-50%); border-radius: 2px; background: var(--jm-ink); }
+  .gate-mark { width: 5px; background: #985425; }
+  .diagram-labels { display: flex; justify-content: space-between; color: var(--jm-muted); font-size: .85rem; }
+  .table-scroll { overflow-x: auto; margin-top: .75rem; }
+  table { width: 100%; border-collapse: collapse; font-size: .9rem; font-variant-numeric: tabular-nums; }
+  caption { padding-bottom: .4rem; text-align: left; color: var(--jm-muted); }
+  th, td { padding: .6rem; border-bottom: 1px solid var(--jm-line); text-align: left; }
+  th { background: var(--jm-soft); }
+
+  .method { display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr); gap: 1.2rem; align-items: start; padding-block: clamp(2.75rem, 8vw, 5rem); }
+
+  .method ol { padding-left: 1.3rem; }
+  .method li { margin-block: .5rem; }
+  .example-card { padding: 1.2rem; border: 1px solid var(--jm-line); border-radius: var(--jm-radius); background: var(--jm-soft); }
+  .example-card p, .faq p { margin-top: .65rem; }
+  .faq h2 { margin-bottom: .55rem; }
+  .faq details { border-bottom: 1px solid var(--jm-line); padding-block: .8rem; }
+  .faq p { max-width: 70ch; }
+  .related { padding-block: clamp(2rem, 6vw, 4rem); }
+  .related-card { max-width: 36rem; margin-top: .75rem; padding: 1rem; display: flex; align-items: center; justify-content: space-between; gap: 1rem; border: 1px solid var(--jm-line); border-radius: var(--jm-radius); background: #fff; text-decoration: none; }
+  .related-card:hover { border-color: #829386; }
+  .related-card strong { display: block; }
+  .related-card strong + span { color: var(--jm-muted); font-size: .9rem; }
+
+  @media (max-width: 760px) {
+
+    .calculator, .method { grid-template-columns: 1fr; }
+
+  }
+
+  @media (max-width: 430px) {
+    .fields { grid-template-columns: 1fr; }
+  }
+
+  @media print {
+    body { background: #fff; }
+    .site-header, .site-footer, .jm-hero, .skip, form, .method, .faq, .related,
+    .result-actions, .privacy { display: none; }
+    .calculator { display: block; width: 100%; margin: 0; }
+    .panel { padding: .5rem 0; border: 0; box-shadow: none; }
+    .table-scroll { overflow: visible; }
+    tr { break-inside: avoid; }
+  }
+</style>
