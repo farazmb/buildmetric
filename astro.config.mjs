@@ -18,5 +18,7 @@ if (release && (reservedHost || !url.hostname.includes('.'))) {
 
 export default defineConfig({
   site: url.origin,
+  // Keep spaces around inline links and emphasis when templates wrap onto multiple lines.
+  compressHTML: true,
   integrations: [sitemap()],
 });

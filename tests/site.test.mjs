@@ -42,6 +42,22 @@ const examples = {
 const calculatorRoutes = Object.keys(examples).map((key) => key === '/' ? '/' : '/calculators/' + key + '/');
 const directoryPath = '/calculators/';
 const routes = [...calculatorRoutes, directoryPath];
+const spacedParagraphs = {
+  '/': [
+    'Method references include NIST’s customary unit tables and Penn State’s',
+    'use the asphalt tonnage calculator to estimate',
+  ],
+  '/calculators/concrete/concrete-calculator/': [
+    'References: Cemex concrete volume guidance, Heidelberg Materials ordering guidance, QUIKRETE mix data sheet, and Sakrete mix yields.',
+  ],
+  '/calculators/landscaping/topsoil-calculator/': [
+    'Sources include the University of Alaska Cooperative Extension’s topsoil formula and Iowa State Extension’s',
+  ],
+  '/calculators/masonry/brick-calculator/': ['a supplier quote. See the worked example.'],
+  '/calculators/masonry/retaining-wall-block-calculator/': ['a sample supplier quote are loaded. See the worked example.'],
+  '/calculators/paving/asphalt-calculator/': ['See the FHWA estimating handbook for converting compacted volume to tonnage.'],
+  '/calculators/roofing/roofing-calculator/': ['examples of varying bundle coverage and GAF’s guide to roofing squares.'],
+};
 const locations = (xml) => [...xml.matchAll(/<loc>([^<]+)<\/loc>/g)].map((match) => match[1]);
 const controls = 'input:not([type=hidden]), select, textarea';
 
@@ -101,6 +117,13 @@ test('every rendered route has crawlable navigation, unique metadata, and workin
     const response = await page.goto(origin + path);
     assert.equal(response.status(), 200, path);
     assert.doesNotMatch(response.headers()['x-robots-tag'] ?? '', /noindex|nofollow/i);
+    if (spacedParagraphs[path]) {
+      const paragraphs = (await page.locator('main p').allTextContents())
+        .map((paragraph) => paragraph.replace(/\s+/g, ' '));
+      for (const fragment of spacedParagraphs[path]) {
+        assert.ok(paragraphs.some((paragraph) => paragraph.includes(fragment)), path + ' is missing spaced text: ' + fragment);
+      }
+    }
     const entry = await page.evaluate(() => ({
       titles: [...document.querySelectorAll('title')].map((el) => el.textContent),
       headings: [...document.querySelectorAll('h1')].map((el) => el.textContent),
