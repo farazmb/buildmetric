@@ -2,7 +2,7 @@
 import Layout from '../../../layouts/Layout.astro';
 import LoadExample from '../../../components/LoadExample.astro';
 
-const title = 'Wallpaper Calculator: Rolls, Pattern Repeat & Cut List | Jobsite Math';
+const title = 'Wallpaper Roll Calculator: Pattern Repeat | BuildMetric';
 
 const description =
   'Calculate how many wallpaper rolls you need for multiple walls. Plan strips for free match, straight match, or half-drop patterns and print a roll-by-roll cut list.';
@@ -19,6 +19,13 @@ const description =
         </div>
         <LoadExample id="load-example" />
       </div>
+      <div class="actions jm-form-actions">
+        <button class="primary" type="submit">Calculate wallpaper rolls</button>
+        <button class="text-button" type="reset">Reset</button>
+        <a href="#result-title" class="jm-result-jump">Results <span aria-hidden="true">&darr;</span></a>
+      </div>
+      <p class="errors" id="errors" role="alert" hidden></p>
+      <div class="jm-form-fields" role="region" aria-label="Calculator inputs" tabindex="0">
 
       <div id="walls"></div>
       <button class="secondary" id="add-wall" type="button">
@@ -82,13 +89,9 @@ const description =
         <p class="hint">Spare rolls add to the purchase quantity. They stay separate from the cut plan. Material price excludes tax and delivery.</p>
       </details>
 
-      <div class="actions">
-        <button class="primary" type="submit">Calculate wallpaper rolls</button>
-        <button class="text-button" type="reset">Reset</button>
-      </div>
 
-      <p class="errors" id="errors" role="alert" hidden></p>
       <noscript><p>Enable JavaScript to generate the cut plan. The calculation guide below explains how the estimate works.</p></noscript>
+      </div>
     </form>
 
     <aside class="panel jm-card result-panel" aria-labelledby="result-title">
@@ -551,13 +554,13 @@ const description =
   });
 
   form.addEventListener('reset', () => {
-    queueMicrotask(() => {
+    window.setTimeout(() => {
       walls.replaceChildren();
       addWall();
       syncPattern();
       invalidate();
       empty.textContent = initialMessage;
-    });
+    }, 0);
   });
 
   byId('load-example').addEventListener('click', () => {
@@ -594,17 +597,6 @@ const description =
 </script>
 
 <style is:global>
-  :root {
-    --jm-ink: #1c2b23;
-    --jm-muted: #526056;
-    --jm-page: #f6f5ef;
-    --jm-line: #d7dbd0;
-    --jm-accent: #f0b366;
-    --jm-soft: #eef2e9;
-    --jm-radius: 14px;
-    --jm-wrap: 1160px;
-  }
-
   *, *::before, *::after { box-sizing: border-box; }
   [hidden] { display: none !important; }
   body { margin: 0; background: var(--jm-page); color: var(--jm-ink); font: 16px/1.55 system-ui, sans-serif; }

@@ -4,7 +4,7 @@ import { calculatorGroups, categorySections } from '../../lib/calculators';
 ---
 <Layout
   current="directory"
-  title="Construction & Material Calculators | Jobsite Math"
+  title="Construction & Material Calculators | BuildMetric"
   description="Find calculators for concrete, gravel, roofing, tile, and more. Estimate material quantities and costs from your own measurements and supplier figures."
   heading="Construction calculators"
   intro="Choose a tool for your project. Estimate materials, calculate whole purchase quantities, and compare prices using your own measurements and supplier figures."
@@ -19,6 +19,11 @@ import { calculatorGroups, categorySections } from '../../lib/calculators';
       </ul>
     </nav>
     <div class="jm-directory-sections">
+      <div class="jm-directory-search" role="search" aria-label="Calculator directory">
+        <label for="calculator-search">Find a calculator</label>
+        <input type="search" id="calculator-search" autocomplete="off" aria-describedby="calculator-search-status" placeholder="Try concrete, paint, or roofing" />
+        <p class="jm-directory-status" id="calculator-search-status" role="status"></p>
+      </div>
       {[...calculatorGroups].map(([category, tools]) => (
         <section id={categorySections[category]} aria-labelledby={categorySections[category] + '-title'}>
           <h2 id={categorySections[category] + '-title'}>{category}</h2>
@@ -37,3 +42,47 @@ import { calculatorGroups, categorySections } from '../../lib/calculators';
     </div>
   </div>
 </Layout>
+
+<script>
+  const search = document.querySelector<HTMLElement>('.jm-directory-search')!;
+  const input = search.querySelector('input')!;
+  const status = search.querySelector<HTMLElement>('[role="status"]')!;
+  const groups = Array.from(document.querySelectorAll<HTMLElement>('.jm-directory-sections > section'), (section) => {
+    const category = section.querySelector('h2')!.textContent;
+    const tools = Array.from(section.querySelectorAll('li'), (item) => ({
+      item,
+      text: (category + ' ' + item.textContent).toLowerCase(),
+    }));
+    return { section, tools };
+  });
+
+  function filterTools() {
+    const query = input.value.trim().toLowerCase();
+    const terms = query.split(/\s+/).filter(Boolean);
+    let matches = 0;
+    for (const { section, tools } of groups) {
+      let visible = 0;
+      for (const { item, text } of tools) {
+        item.hidden = !terms.every((term) => text.includes(term));
+        if (!item.hidden) visible++;
+      }
+      section.hidden = visible === 0;
+      matches += visible;
+    }
+    status.textContent = query
+      ? `${matches} ${matches === 1 ? 'calculator' : 'calculators'} found.`
+      : '';
+    if (query && !matches) {
+      status.textContent = 'No calculators found. Try a different material or task.';
+    }
+  }
+
+  input.addEventListener('input', filterTools);
+  document.querySelector('.jm-directory-nav')?.addEventListener('click', (event) => {
+    if (!(event.target instanceof HTMLAnchorElement) || !input.value) return;
+    input.value = '';
+    filterTools();
+  });
+  input.disabled = false;
+  if (input.value) filterTools();
+</script>

@@ -1,0 +1,23 @@
+ErrorDocument 404 /404.html
+
+<IfModule mod_rewrite.c>
+  RewriteEngine On
+  RewriteCond %{REQUEST_URI} !^/\.well-known/acme-challenge/
+  RewriteCond %{HTTP_HOST} ^www\.buildmetric\.online(?::[0-9]+)?$ [NC,OR]
+  RewriteCond %{HTTPS} !=on
+  RewriteCond %{HTTP_HOST} ^(?:www\.)?buildmetric\.online(?::[0-9]+)?$ [NC]
+  RewriteRule ^ https://buildmetric.online%{REQUEST_URI} [R=301,END,NE]
+</IfModule>
+
+<IfModule mod_filter.c>
+  <IfModule mod_deflate.c>
+    AddOutputFilterByType DEFLATE text/html text/plain text/css text/javascript application/javascript application/xml image/svg+xml
+  </IfModule>
+</IfModule>
+
+<IfModule mod_headers.c>
+  <IfModule mod_setenvif.c>
+    SetEnvIf Request_URI "^/_astro/" buildmetric_bundle
+    Header set Cache-Control "public, max-age=31536000, immutable" env=buildmetric_bundle
+  </IfModule>
+</IfModule>

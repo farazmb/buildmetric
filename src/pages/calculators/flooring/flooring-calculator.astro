@@ -3,7 +3,7 @@ import Layout from '../../../layouts/Layout.astro';
 import LoadExample from '../../../components/LoadExample.astro';
 import { calculatorHref } from '../../../lib/calculators';
 
-const title = 'Flooring Calculator: Square Feet, Boxes & Cost | Jobsite Math';
+const title = 'Flooring Calculator: Square Feet, Boxes & Cost | BuildMetric';
 
 const description =
   'Calculate flooring square footage and boxes for multiple rooms. Add waste, compare combined and room-by-room carton orders, and estimate material and labor costs.';
@@ -19,6 +19,13 @@ const description =
         </div>
         <LoadExample id="example" />
       </div>
+      <div class="actions jm-form-actions">
+        <button class="primary" type="submit">Calculate flooring</button>
+        <button class="text-button" type="reset">Reset</button>
+        <a href="#result-title" class="jm-result-jump">Results <span aria-hidden="true">&darr;</span></a>
+      </div>
+      <p class="error" id="error" role="alert" hidden></p>
+      <div class="jm-form-fields" role="region" aria-label="Calculator inputs" tabindex="0">
 
       <div id="rooms"></div>
       <button class="secondary" id="add-room" type="button">
@@ -51,13 +58,9 @@ const description =
         <p class="hint">Labor uses the measured floor area before waste. Enter a rate that matches that billing basis. The estimate excludes any underlayment, trim, transitions, subfloor work, removal, delivery, and tax that you haven’t included in your rates.</p>
       </details>
 
-      <div class="actions">
-        <button class="primary" type="submit">Calculate flooring</button>
-        <button class="text-button" type="reset">Reset</button>
-      </div>
 
-      <p class="error" id="error" role="alert" hidden></p>
       <noscript><p>Enable JavaScript to estimate your order. The formula and worked example are below.</p></noscript>
+      </div>
     </form>
 
     <aside class="panel jm-card result-panel" aria-labelledby="result-title">
@@ -497,16 +500,6 @@ const description =
 </script>
 
 <style is:global>
-  :root {
-    --jm-ink: #1c2b23;
-    --jm-muted: #526056;
-    --jm-page: #f6f5ef;
-    --jm-line: #d7dbd0;
-    --jm-accent: #f0b366;
-    --jm-soft: #eef2e9;
-    --jm-radius: 14px;
-  }
-
   *, *::before, *::after { box-sizing: border-box; }
   [hidden] { display: none !important; }
   body { margin: 0; background: var(--jm-page); color: var(--jm-ink); font: 16px/1.55 system-ui, sans-serif; }

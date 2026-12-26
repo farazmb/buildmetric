@@ -1,0 +1,20 @@
+---
+import Layout from '../layouts/Layout.astro';
+import { sitePages, sitePath } from '../lib/calculators';
+---
+
+<Layout current="information" information="privacy" title="Privacy Policy | BuildMetric"
+  description="See how BuildMetric handles calculator entries, hosting logs, browser storage, and possible future advertising."
+  heading="Privacy policy" intro="How BuildMetric handles calculator inputs and visits to the site.">
+  <div class="jm-wrap jm-info">
+    <h2>Calculator inputs and browser storage</h2>
+    <p>The calculators process measurements, pasted worksheets, and prices in your browser. BuildMetric does not transmit these entries to an application server or store them in cookies, local storage, or session storage. Your browser may remember form entries through its own settings. If you choose to copy, print, or save a result, your browser or operating system handles that action.</p>
+    <h2>Visits to the site</h2>
+    <p>The hosting provider may log requests for security, operations, or troubleshooting. These logs can include IP addresses, requested pages, timestamps, referring addresses, and browser information. The current site does not include analytics or advertising scripts.</p>
+    <h2>Advertising if enabled</h2>
+    <p>BuildMetric may add Google AdSense in the future. If advertising is enabled, Google and other advertising technology providers may place or read cookies and use web beacons, IP addresses, or other identifiers for ad delivery, measurement, fraud prevention, and, where allowed, personalization. See <a href="https://policies.google.com/technologies/partner-sites">how Google uses information from sites that use its services</a>.</p>
+    <h2>Your choices</h2>
+    <p>You can manage cookies and stored site data through your browser. If advertising is enabled, applicable consent choices will be provided before technologies that require consent are used. Google also offers controls through <a href="https://myadcenter.google.com/">My Ad Center</a>. Information you voluntarily provide when contacting BuildMetric may be used to respond to your message.</p>
+    <p>For privacy questions, see the <a href={sitePath(sitePages.contact.path)}>contact page</a>.</p>
+  </div>
+</Layout>

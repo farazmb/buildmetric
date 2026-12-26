@@ -3,7 +3,7 @@ import Layout from '../layouts/Layout.astro';
 import LoadExample from '../components/LoadExample.astro';
 import { calculatorHref } from '../lib/calculators';
 
-const title = 'Gravel Calculator: Cubic Yards, Tons & Cost | Jobsite Math';
+const title = 'Gravel Calculator: Cubic Yards, Tons & Cost | BuildMetric';
 
 const description =
   'Estimate gravel for driveways, paths, and patios. Calculate cubic yards, US short tons, and bag counts, then compare up to two delivered supplier quotes.';
@@ -19,6 +19,13 @@ const description =
         </div>
         <LoadExample id="example" />
       </div>
+      <div class="actions jm-form-actions">
+        <button type="submit" class="primary">Calculate gravel</button>
+        <button type="reset" class="text-button">Reset</button>
+        <a href="#results-title" class="jm-result-jump">Results <span aria-hidden="true">&darr;</span></a>
+      </div>
+      <p id="feedback" class="feedback" role="alert" hidden></p>
+      <div class="jm-form-fields" role="region" aria-label="Calculator inputs" tabindex="0">
 
       <div id="areas"></div>
       <button class="secondary" id="add" type="button">
@@ -120,13 +127,9 @@ const description =
         <p class="hint">Use the supplier’s usable capacity in the quote’s selected unit. Leave truck fields blank for pickup or a flat delivery quote, and enter any flat fee under the one-time order fee. Confirm minimum orders, tax, and billing increments separately.</p>
       </details>
 
-      <div class="actions">
-        <button type="submit" class="primary">Calculate gravel</button>
-        <button type="reset" class="text-button">Reset</button>
-      </div>
 
-      <p id="feedback" class="feedback" role="alert" hidden></p>
       <noscript><p>Enable JavaScript to calculate quantities. The formula and worked example are below.</p></noscript>
+      </div>
     </form>
 
     <aside class="panel jm-card result-panel" id="estimate" aria-labelledby="results-title">
@@ -540,7 +543,7 @@ const description =
       status.textContent = `Estimate ready. ${format(yards)} cubic yards to order.`;
 
       estimateText = [
-        'Jobsite Math — Gravel estimate',
+        'BuildMetric — Gravel estimate',
         `Loose order quantity: ${format(yards)} yd³`,
         ...[...entries, ...breakdown, ...costEntries].map(([label, value]) => `${label}: ${value}`),
         verdict,
@@ -618,17 +621,6 @@ const description =
 </script>
 
 <style is:global>
-  :root {
-    --jm-ink: #1c2b23;
-    --jm-muted: #526056;
-    --jm-page: #f6f5ef;
-    --jm-line: #d7dbd0;
-    --jm-accent: #f0b366;
-    --jm-soft: #eef2e9;
-    --jm-radius: 14px;
-    --jm-wrap: 1160px;
-  }
-
   *, *::before, *::after { box-sizing: border-box; }
   [hidden] { display: none !important; }
   body { margin: 0; background: var(--jm-page); color: var(--jm-ink); font: 16px/1.55 system-ui, sans-serif; }

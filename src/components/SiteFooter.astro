@@ -1,5 +1,5 @@
 ---
-import { brand, directoryHref, type CalculatorId } from '../lib/calculators';
+import { brand, directoryHref, sitePages, sitePath, tagline, type CalculatorId } from '../lib/calculators';
 import CalculatorLinks from './CalculatorLinks.astro';
 
 interface Props {
@@ -17,5 +17,11 @@ const { current } = Astro.props;
       </div>
       <CalculatorLinks {current} />
     </nav>
+    <div class="jm-footer-meta">
+      <p><strong>{brand}</strong> <span>{tagline}</span></p>
+      <nav aria-label="Company and site information">
+        {Object.values(sitePages).map(({ path, label }) => <a href={sitePath(path)}>{label}</a>)}
+      </nav>
+    </div>
   </div>
 </footer>

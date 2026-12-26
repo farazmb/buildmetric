@@ -3,7 +3,7 @@ import Layout from '../../../layouts/Layout.astro';
 import LoadExample from '../../../components/LoadExample.astro';
 import { calculatorHref, calculators } from '../../../lib/calculators';
 
-const title = "Insulation Calculator for Attics & Walls | Jobsite Math";
+const title = "Insulation Calculator for Attics & Walls | BuildMetric";
 
 const description = "Calculate how much insulation you need. Find attic or wall square footage, estimate batt packages or blown-in bags, and price your materials from the product label.";
 ---
@@ -18,6 +18,13 @@ const description = "Calculate how much insulation you need. Find attic or wall 
         </div>
         <LoadExample id="load-example" disabled />
       </div>
+      <div class="actions jm-form-actions">
+        <button type="submit" class="button primary" id="calculate" disabled>Calculate insulation</button>
+        <button type="reset" class="button plain" id="reset" disabled>Reset</button>
+        <a href="#result-title" class="jm-result-jump">Results <span aria-hidden="true">&darr;</span></a>
+      </div>
+      <p class="error" id="form-error" role="alert" hidden></p>
+      <div class="jm-form-fields" role="region" aria-label="Calculator inputs" tabindex="0">
 
       <label for="product">
         Insulation type
@@ -73,12 +80,8 @@ const description = "Calculate how much insulation you need. Find attic or wall 
         <p class="hint" id="allowance-help">The allowance increases your purchase quantity for cuts or reserve. The calculator adds it before rounding up to whole units.</p>
       </fieldset>
 
-      <p class="error" id="form-error" role="alert" hidden></p>
-      <div class="actions">
-        <button type="submit" class="button primary" id="calculate" disabled>Calculate insulation</button>
-        <button type="reset" class="button plain" id="reset" disabled>Reset</button>
-      </div>
       <noscript><p>Enable JavaScript to use the worksheet, or use the formulas below to calculate by hand.</p></noscript>
+      </div>
     </form>
 
     <aside class="card jm-card result-card" id="results" aria-labelledby="result-title" tabindex="-1">

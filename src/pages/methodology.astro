@@ -1,0 +1,21 @@
+---
+import Layout from '../layouts/Layout.astro';
+import { calculatorHref, directoryHref } from '../lib/calculators';
+---
+
+<Layout current="information" information="methodology" title="Construction Calculation Methodology | BuildMetric"
+  description="Learn how BuildMetric converts measurements, applies waste and compaction, rounds purchase quantities, and estimates material costs."
+  heading="Calculation methodology" intro="How BuildMetric turns your measurements and supplier figures into material estimates.">
+  <div class="jm-wrap jm-info">
+    <h2>Measurements and unit conversions</h2>
+    <p>Use the units indicated on each field. The <a href={calculatorHref('gravel')}>gravel calculator</a> divides inches by 12 to convert depth to feet, then divides cubic feet by 27 to display cubic yards. The <a href={calculatorHref('asphalt')}>asphalt calculator</a> accepts square feet or square yards in its takeoff and converts square yards to square feet before calculating compacted volume.</p>
+    <h2>Waste, compaction, and density</h2>
+    <p>When a worksheet offers an extra material allowance, it increases the relevant measured or calculated quantity by the entered percentage. Gravel converts placed volume to loose volume by dividing by the fraction remaining after compaction, then adds the waste allowance. Asphalt multiplies compacted volume by the entered in-place mix density. The volume and the density need to describe the same material condition. Short-ton conversions use 2,000 pounds.</p>
+    <h2>Installed coverage and purchase increments</h2>
+    <p>Use the manufacturer’s installed coverage or yield where requested. For example, <a href={calculatorHref('concrete')}>concrete bag counts</a> use the yield per bag and <a href={calculatorHref('flooring')}>flooring orders</a> use coverage per carton. Whole bags, cartons, and other purchase units are rounded up where the calculator offers a whole-unit result. Rounding and grouping vary by tool. For example, ordering rooms separately can produce a different carton count from one combined order.</p>
+    <h2>Costs and supplier comparisons</h2>
+    <p>Cost estimates use the rates and fees you enter. On the gravel worksheet, quotes can use loose cubic yards or US short tons, with optional one-time and truck fees. Confirm tax, minimums, billing increments, and delivery terms separately if they are outside the estimate.</p>
+    <h2>Sources and assumptions</h2>
+    <p>Refer to the worked example, assumptions, and references on each <a href={directoryHref}>calculator page</a>. Confirm material specifications and purchase quantities against current supplier information and project documents.</p>
+  </div>
+</Layout>

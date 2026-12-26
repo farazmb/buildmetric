@@ -1,0 +1,23 @@
+---
+import Layout from '../layouts/Layout.astro';
+
+const contactEmail = import.meta.env.PUBLIC_BUILDMETRIC_CONTACT_EMAIL?.trim();
+const contactConfigured = Boolean(contactEmail && /^[^\s@?&#%]+@[^\s@?&#%]+\.[^\s@?&#%]+$/.test(contactEmail));
+---
+
+<Layout current="information" information="contact" title="Contact BuildMetric | Reports and Feedback"
+  description="Find out how to report a BuildMetric calculation issue, flag a technical problem, or suggest a construction estimating feature."
+  heading="Contact BuildMetric" intro="Report an estimate or technical issue, share feedback, or request a feature.">
+  <div class="jm-wrap jm-info">
+    <h2>What to include</h2>
+    <ul>
+      <li><strong>Calculation issue.</strong> Include the calculator name, inputs and units, the result shown, and what you expected.</li>
+      <li><strong>Technical problem.</strong> Include the page address, browser and device, and steps to reproduce the issue.</li>
+      <li><strong>Feedback or feature request.</strong> Describe the estimating task and what information would help you complete it.</li>
+    </ul>
+    <h2>Send feedback</h2>
+    {contactConfigured
+      ? <p>Email <a href={`mailto:${contactEmail}`}>{contactEmail}</a>. Leave out private client details and site addresses unless they’re necessary to explain the issue.</p>
+      : <p>BuildMetric is setting up its public contact email.</p>}
+  </div>
+</Layout>

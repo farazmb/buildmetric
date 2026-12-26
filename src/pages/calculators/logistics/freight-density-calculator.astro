@@ -2,7 +2,7 @@
 import Layout from '../../../layouts/Layout.astro';
 import LoadExample from '../../../components/LoadExample.astro';
 
-const title = 'Freight Density Calculator: Pallets, Cubic Feet & PCF | Jobsite Math';
+const title = 'Freight Density Calculator: Pallet Density in PCF | BuildMetric';
 
 const description =
   'Calculate LTL freight density in pounds per cubic foot. Add multiple pallets or crates, mix US and metric measurements, and print a unit-by-unit shipment summary.';
@@ -24,6 +24,13 @@ const exampleCsv = [
         </div>
         <LoadExample id="example" example={exampleCsv} />
       </div>
+      <div class="actions jm-form-actions">
+        <button class="primary" type="submit">Calculate freight density</button>
+        <button class="text-button" type="reset">Reset</button>
+        <a href="#result-title" class="jm-result-jump">Results <span aria-hidden="true">&darr;</span></a>
+      </div>
+      <p class="error" id="error" role="alert" hidden></p>
+      <div class="jm-form-fields" role="region" aria-label="Calculator inputs" tabindex="0">
 
       <p class="measurement-help" id="measurement-help">Use the greatest outside dimensions of each ready-to-ship unit. Include the pallet, packaging, and any overhang. Enter gross weight <strong>per unit</strong>, including the pallet and packaging.</p>
 
@@ -47,12 +54,8 @@ const exampleCsv = [
         <p class="error" id="import-error" role="alert" hidden></p>
       </details>
 
-      <div class="actions">
-        <button class="primary" type="submit">Calculate freight density</button>
-        <button class="text-button" type="reset">Reset</button>
-      </div>
-      <p class="error" id="error" role="alert" hidden></p>
       <noscript><p>Enable JavaScript to use the calculator. The formula and worked example are below.</p></noscript>
+      </div>
     </form>
 
     <aside class="panel jm-card result-panel" aria-labelledby="result-title">
@@ -502,16 +505,6 @@ const exampleCsv = [
 </script>
 
 <style is:global>
-  :root {
-    --jm-ink: #1c2b23;
-    --jm-muted: #526056;
-    --jm-page: #f6f5ef;
-    --jm-line: #d7dbd0;
-    --jm-accent: #f0b366;
-    --jm-soft: #eef2e9;
-    --jm-radius: 14px;
-  }
-
   *, *::before, *::after { box-sizing: border-box; }
   [hidden] { display: none !important; }
   body { margin: 0; background: var(--jm-page); color: var(--jm-ink); font: 16px/1.55 system-ui, sans-serif; }

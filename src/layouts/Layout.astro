@@ -2,29 +2,32 @@
 import SiteHeader from '../components/SiteHeader.astro';
 import SiteFooter from '../components/SiteFooter.astro';
 import CalculatorHero from '../components/CalculatorHero.astro';
-import { brand, calculatorHref, calculators, categorySections, directoryHref, sitePath, type CalculatorId } from '../lib/calculators';
+import { brand, calculatorHref, calculators, categorySections, directoryHref, sitePages, sitePath, type CalculatorId, type SitePageId } from '../lib/calculators';
 import '../styles/site.css';
 
 interface Props {
-  current: CalculatorId | 'directory' | 'missing';
+  current: CalculatorId | 'directory' | 'missing' | 'information';
+  information?: SitePageId;
   heading: string;
   intro: string;
   title: string;
   description: string;
 }
 
-const { current, heading, intro, title, description } = Astro.props;
+const { current, information, heading, intro, title, description } = Astro.props;
 const isDirectory = current === 'directory';
 const isMissing = current === 'missing';
-const tool = current === 'directory' || current === 'missing' ? undefined : current;
+const tool = current === 'directory' || current === 'missing' || current === 'information' ? undefined : current;
 const homePath = calculatorHref('gravel');
-const path = tool ? calculatorHref(tool) : directoryHref;
+const path = information ? sitePath(sitePages[information].path) : tool ? calculatorHref(tool) : directoryHref;
 const canonical = Astro.site && !isMissing ? new URL(path, Astro.site).href : undefined;
 const categoryName = tool ? calculators[tool].category : undefined;
 const category = categoryName ? { label: categoryName, href: directoryHref + '#' + categorySections[categoryName] } : undefined;
 const homeCrumb = { label: brand, href: homePath };
 const directoryCrumb = { label: 'Calculators', href: directoryHref };
-const breadcrumb = isDirectory
+const breadcrumb = information
+  ? [homeCrumb, { label: sitePages[information].label, href: path }]
+  : isDirectory
   ? [homeCrumb, directoryCrumb]
   : tool && tool !== 'gravel'
     ? [homeCrumb, directoryCrumb, { label: calculators[tool].label, href: path }]
@@ -50,7 +53,7 @@ const structuredData = canonical && Astro.site && (tool === 'gravel' ? {
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="theme-color" content="#f4f6f2" />
+    <meta name="theme-color" content="#f3f6f2" />
     <title>{title}</title>
     <meta name="description" content={description} />
     <link rel="icon" href={sitePath('/favicon.ico')} sizes="16x16 32x32" />
@@ -71,10 +74,53 @@ const structuredData = canonical && Astro.site && (tool === 'gravel' ? {
   </head>
   <body>
     <SiteHeader current={tool} onDirectory={isDirectory} />
-    <main class="jm-main" id="main-content" tabindex="-1">
+    <main class="jm-main" class:list={{ 'jm-directory-page': isDirectory, 'jm-tool-page': tool }} id="main-content" tabindex="-1">
       <CalculatorHero {breadcrumb} {category} worksheet={Boolean(tool)} {heading} {intro} />
       <slot />
+      {tool && (
+        <section class="jm-wrap jm-calculation-note" aria-label="Using this estimate">
+          {['concrete', 'retainingWall', 'roofing', 'fence', 'deck', 'brick', 'plywood', 'paver', 'asphalt', 'insulation'].includes(tool) && (
+            <p>Use this calculator for estimating materials. Confirm project requirements against engineering specifications, local building codes, manufacturer instructions, and qualified professional advice where applicable.</p>
+          )}
+          <a href={sitePath(sitePages.methodology.path)}>How BuildMetric calculates estimates</a>
+        </section>
+      )}
     </main>
     <SiteFooter current={tool} />
   </body>
 </html>
+
+<script>
+  const worksheet = document.querySelector<HTMLElement>('.jm-worksheet');
+  if (worksheet) {
+    const updateWorksheetHeight = () => {
+      const top = worksheet.getBoundingClientRect().top + window.scrollY;
+      worksheet.style.setProperty('--jm-worksheet-offset', `${Math.ceil(top + 8)}px`);
+    };
+    const resize = new ResizeObserver(updateWorksheetHeight);
+    document.querySelectorAll('.jm-header, .jm-hero').forEach((element) => resize.observe(element));
+    updateWorksheetHeight();
+  }
+
+  const result = worksheet?.querySelector<HTMLElement>(
+    ':scope > aside :is(.primary-result, .headline, .quantity)',
+  );
+  const value = result?.querySelector('strong');
+  if (result && value) {
+    const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+    let previous = value.textContent;
+    let animation: Animation | undefined;
+    const observer = new MutationObserver(() => {
+      const current = value.textContent;
+      if (current === previous) return;
+      previous = current;
+      animation?.cancel();
+      if (!current?.trim() || result.closest('[hidden]') || reducedMotion.matches) return;
+      animation = value.animate(
+        [{ opacity: 0.72, transform: 'translateY(3px)' }, { opacity: 1, transform: 'translateY(0)' }],
+        { duration: 200, easing: 'ease-out' },
+      );
+    });
+    observer.observe(value, { childList: true, characterData: true, subtree: true });
+  }
+</script>

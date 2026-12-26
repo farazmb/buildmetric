@@ -1,0 +1,17 @@
+---
+import Layout from '../layouts/Layout.astro';
+import { directoryHref, sitePages, sitePath, tagline } from '../lib/calculators';
+---
+
+<Layout current="information" information="about" title="About BuildMetric | Construction Estimating Calculators"
+  description="Learn how BuildMetric helps contractors, homeowners, and DIY builders estimate construction materials from project measurements and supplier specifications."
+  heading="About BuildMetric" intro={tagline}>
+  <div class="jm-wrap jm-info">
+    <h2>Plan quantities before you buy</h2>
+    <p>BuildMetric helps contractors, builders, homeowners, and DIYers estimate construction materials and compare purchasing options. The <a href={directoryHref}>calculator directory</a> covers tasks such as estimating concrete for a slab, counting drywall sheets, and planning a plywood cut list.</p>
+    <h2>Where the numbers come from</h2>
+    <p>Each calculator uses the measurements and project details you enter. Where a tool calls for density, installed coverage, package size, or unit price, use the figures for your actual product. The <a href={sitePath(sitePages.methodology.path)}>calculation methodology</a> explains common conversions and ordering rules.</p>
+    <h2>Check your measurements and assumptions</h2>
+    <p>Verify dimensions, units, and supplier specifications before ordering. Material variation, irregular geometry, site conditions, and installation methods can change what you need. Use the results for planning and follow the applicable design, code, and installation requirements for the project.</p>
+  </div>
+</Layout>

@@ -12,11 +12,12 @@ const { current, onDirectory } = Astro.props;
 <a class="jm-skip" href={current ? '#calculator' : '#main-content'}>{current ? 'Skip to the calculator' : 'Skip to content'}</a>
 <header class="jm-header">
   <div class="jm-wrap jm-header-inner">
-    <a class="jm-brand" href={calculatorHref('gravel')} aria-label="Jobsite Math home">
-      <img src={sitePath('/favicon.svg')} width="34" height="34" alt="" />
+    <a class="jm-brand" href={calculatorHref('gravel')} aria-label={brand + ' home'}>
+      <img src={sitePath('/favicon.svg')} width="32" height="32" alt="" />
       {brand}
     </a>
     <nav class="jm-main-nav" aria-label="Main navigation">
+      <a class="jm-nav-link" href={directoryHref} aria-current={onDirectory ? 'page' : undefined}>All tools</a>
       <details class="jm-menu">
         <summary><span class="jm-grid-icon" aria-hidden="true"></span> Calculators</summary>
         <div class="jm-dropdown">

@@ -1,0 +1,19 @@
+---
+import Layout from '../layouts/Layout.astro';
+import { sitePages, sitePath } from '../lib/calculators';
+---
+
+<Layout current="information" information="terms" title="Terms of Use | BuildMetric"
+  description="Read the terms for using BuildMetric construction calculators, including estimate limitations and project verification responsibilities."
+  heading="Terms of use" intro="Use BuildMetric to estimate materials and plan purchases.">
+  <div class="jm-wrap jm-info">
+    <h2>Acceptable use</h2>
+    <p>Use the site for lawful activities. Avoid interfering with its availability or accessing it in ways that disrupt other visitors.</p>
+    <h2>Verify estimates before acting on them</h2>
+    <p>Results depend on the dimensions, units, prices, and material specifications entered. Product coverage, pack sizes, minimum orders, delivery charges, and local conditions vary. Confirm your measurements, the manufacturer’s instructions, and the supplier’s current terms before purchasing materials or starting work.</p>
+    <h2>Project requirements and liability</h2>
+    <p>The tools provide planning estimates. They do not establish structural adequacy, engineering specifications, or code compliance. Follow the applicable project documents and local requirements and consult a qualified professional where appropriate.</p>
+    <p>BuildMetric does not warrant that results will suit a particular project or that the service will always be available. To the extent permitted by applicable law, BuildMetric is not responsible for losses arising from reliance on calculator estimates. Applicable statutory rights continue to apply.</p>
+    <p>See the <a href={sitePath(sitePages.methodology.path)}>calculation methodology</a> for how common estimate assumptions are applied.</p>
+  </div>
+</Layout>

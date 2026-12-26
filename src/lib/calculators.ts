@@ -1,4 +1,15 @@
-export const brand = 'Jobsite Math';
+export const brand = 'BuildMetric';
+export const tagline = 'Precision for every project.';
+
+export const sitePages = {
+  about: { path: '/about/', label: 'About us' },
+  privacy: { path: '/privacy-policy/', label: 'Privacy policy' },
+  contact: { path: '/contact/', label: 'Contact' },
+  terms: { path: '/terms/', label: 'Terms of use' },
+  methodology: { path: '/methodology/', label: 'Calculation methodology' },
+} as const;
+
+export type SitePageId = keyof typeof sitePages;
 
 export const categorySections = {
   'Landscaping': 'landscaping',

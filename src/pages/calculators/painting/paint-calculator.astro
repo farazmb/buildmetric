@@ -3,7 +3,7 @@ import Layout from '../../../layouts/Layout.astro';
 import LoadExample from '../../../components/LoadExample.astro';
 import { calculatorHref } from '../../../lib/calculators';
 
-const title = 'Paint Calculator: Gallons, Coats & Primer | Jobsite Math';
+const title = 'Paint Calculator: Gallons, Coats & Primer | BuildMetric';
 
 const description =
   'Calculate how much paint and primer you need for walls and ceilings. Deduct doors and windows, enter coats and coverage, and round to cans you can buy.';
@@ -28,6 +28,13 @@ const packageOptions = [
         </div>
         <LoadExample id="example" />
       </div>
+      <div class="actions jm-form-actions">
+        <button class="primary" type="submit">Calculate paint</button>
+        <button class="text-button" type="reset">Reset</button>
+        <a href="#result-title" class="jm-result-jump">Results <span aria-hidden="true">&darr;</span></a>
+      </div>
+      <p class="error" id="error" role="alert" hidden></p>
+      <div class="jm-form-fields" role="region" aria-label="Calculator inputs" tabindex="0">
 
       <div id="surfaces"></div>
       <button class="secondary" id="add" type="button">
@@ -85,12 +92,8 @@ const packageOptions = [
         <p class="hint">250 ft² per gallon is an editable primer example. Check your primer’s coverage and the area that actually needs priming. The finish paint allowance is applied to finish paint only.</p>
       </details>
 
-      <div class="actions">
-        <button class="primary" type="submit">Calculate paint</button>
-        <button class="text-button" type="reset">Reset</button>
-      </div>
-      <p class="error" id="error" role="alert" hidden></p>
       <noscript><p>Enable JavaScript to use the estimator. The formulas and worked example are below.</p></noscript>
+      </div>
     </form>
 
     <aside class="panel jm-card result-panel" aria-labelledby="result-title">
@@ -533,20 +536,21 @@ const packageOptions = [
   });
 
   form.addEventListener('reset', () => {
-    queueMicrotask(() => {
+    window.setTimeout(() => {
       surfaces.replaceChildren();
       addSurface();
       primerOptions.open = false;
       syncPrimer();
       invalidate();
       empty.textContent = initial;
-    });
+    }, 0);
   });
 
   byId('example').addEventListener('click', () => {
     form.reset();
 
-    queueMicrotask(() => {
+    // Load the example after the reset handler has restored the form.
+    window.setTimeout(() => {
       const row = surfaces.querySelector('.surface')!;
 
       for (const [name, value] of Object.entries({
@@ -564,7 +568,7 @@ const packageOptions = [
       primerOptions.open = true;
       syncPrimer();
       calculate();
-    });
+    }, 0);
   });
 
   byId('print').addEventListener('click', () => window.print());
@@ -573,16 +577,6 @@ const packageOptions = [
 </script>
 
 <style is:global>
-  :root {
-    --jm-ink: #1c2b23;
-    --jm-muted: #526056;
-    --jm-page: #f6f5ef;
-    --jm-line: #d7dbd0;
-    --jm-accent: #f0b366;
-    --jm-soft: #eef2e9;
-    --jm-radius: 14px;
-  }
-
   *, *::before, *::after { box-sizing: border-box; }
   [hidden] { display: none !important; }
   body { margin: 0; background: var(--jm-page); color: var(--jm-ink); font: 16px/1.55 system-ui, sans-serif; }

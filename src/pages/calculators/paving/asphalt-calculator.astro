@@ -3,7 +3,7 @@ import Layout from '../../../layouts/Layout.astro';
 import { calculatorHref } from '../../../lib/calculators';
 import LoadExample from '../../../components/LoadExample.astro';
 
-const title = 'Asphalt Calculator: Tonnage & Truckloads | Jobsite Math';
+const title = 'Asphalt Calculator: Tonnage & Truckloads | BuildMetric';
 
 const description =
   'Calculate asphalt tonnage for a driveway, parking lot, or multi-area paving job. Group orders by mix and delivery day, estimate truckloads, and print your worksheet.';
@@ -25,12 +25,21 @@ const example = [
         </div>
         <LoadExample id="load-example" example={example} />
       </div>
+      <div class="actions jm-form-actions">
+        <button class="primary" type="submit">Calculate asphalt</button>
+        <button class="text-button" type="reset">Reset</button>
+        <a href="#estimate-title" class="jm-result-jump">Results <span aria-hidden="true">&darr;</span></a>
+      </div>
+      <p class="errors" id="errors" role="alert" hidden></p>
+      <div class="jm-form-fields" role="region" aria-label="Calculator inputs" tabindex="0">
 
-      <label for="entry-mode">Entry method</label>
-      <select id="entry-mode" name="mode">
-        <option value="quick">Quick estimate · one area</option>
-        <option value="batch">Paving worksheet · paste multiple rows</option>
-      </select>
+      <div class="entry-method">
+        <label for="entry-mode">Entry method</label>
+        <select id="entry-mode" name="mode">
+          <option value="quick">Quick estimate · one area</option>
+          <option value="batch">Paving worksheet · paste multiple rows</option>
+        </select>
+      </div>
 
       <fieldset id="quick" class="input-section">
         <legend>Area and asphalt layer</legend>
@@ -104,13 +113,9 @@ const example = [
         <p class="hint">Enter the usable payload confirmed by your hauler. Material cost uses one price for all tons and excludes labor, delivery fees, and tax.</p>
       </details>
 
-      <div class="actions">
-        <button class="primary" type="submit">Calculate asphalt</button>
-        <button class="text-button" type="reset">Reset</button>
-      </div>
 
-      <p class="errors" id="errors" role="alert" hidden></p>
       <noscript><p>Enable JavaScript to use the calculator. The formula and worked example are below.</p></noscript>
+      </div>
     </form>
 
     <aside class="panel jm-card result-panel" id="estimate" aria-labelledby="estimate-title">
@@ -509,12 +514,12 @@ const example = [
   });
 
   form.addEventListener('reset', () => {
-    queueMicrotask(() => {
+    window.setTimeout(() => {
       options.open = false;
       syncInputs();
       invalidate();
       empty.textContent = initialMessage;
-    });
+    }, 0);
   });
 
   example.addEventListener('click', () => {
@@ -535,17 +540,6 @@ const example = [
 </script>
 
 <style is:global>
-  :root {
-    --jm-ink: #1c2b23;
-    --jm-muted: #526056;
-    --jm-page: #f6f5ef;
-    --jm-line: #d7dbd0;
-    --jm-accent: #f0b366;
-    --jm-soft: #eef2e9;
-    --jm-radius: 14px;
-    --jm-wrap: 1160px;
-  }
-
   *, *::before, *::after { box-sizing: border-box; }
   [hidden] { display: none !important; }
   body { margin: 0; background: var(--jm-page); color: var(--jm-ink); font: 16px/1.55 system-ui, sans-serif; }

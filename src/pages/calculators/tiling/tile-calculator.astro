@@ -3,7 +3,7 @@ import Layout from '../../../layouts/Layout.astro';
 import LoadExample from '../../../components/LoadExample.astro';
 import { calculatorHref } from '../../../lib/calculators';
 
-const title = 'Tile Calculator: Boxes, Grout & Layout | Jobsite Math';
+const title = 'Tile Calculator: Boxes, Grout & Layout | BuildMetric';
 
 const description =
   'Calculate how many boxes of floor or wall tile you need, estimate grout packages, and check border cuts for a centered tile layout.';
@@ -19,6 +19,13 @@ const description =
         </div>
         <LoadExample id="example" />
       </div>
+      <div class="actions jm-form-actions">
+        <button class="primary" type="submit">Calculate tile</button>
+        <button class="text-button" type="reset">Reset</button>
+        <a href="#result-title" class="jm-result-jump">Results <span aria-hidden="true">&darr;</span></a>
+      </div>
+      <p class="error" id="estimate-error" role="alert" hidden></p>
+      <div class="jm-form-fields" role="region" aria-label="Calculator inputs" tabindex="0">
 
       <div id="areas"></div>
       <button class="secondary" type="button" id="add-area">
@@ -65,13 +72,9 @@ const description =
         <p class="hint">Get coverage from your grout manufacturer’s chart or calculator for the package size, tile dimensions, and joint width and depth you’re using. Leave grout area blank to use all net tiled area. Tile cuts and spare tiles do not add to the area to grout.</p>
       </details>
 
-      <div class="actions">
-        <button class="primary" type="submit">Calculate tile</button>
-        <button class="text-button" type="reset">Reset</button>
-      </div>
 
-      <p class="error" id="estimate-error" role="alert" hidden></p>
       <noscript><p>Enable JavaScript to use the calculators. The formula and example are below.</p></noscript>
+      </div>
     </form>
 
     <aside class="panel jm-card result-panel" aria-labelledby="result-title">
@@ -606,16 +609,6 @@ const description =
 </script>
 
 <style is:global>
-  :root {
-    --jm-ink: #1c2b23;
-    --jm-muted: #526056;
-    --jm-page: #f6f5ef;
-    --jm-line: #d7dbd0;
-    --jm-accent: #f0b366;
-    --jm-soft: #eef2e9;
-    --jm-radius: 14px;
-  }
-
   *, *::before, *::after { box-sizing: border-box; }
   [hidden] { display: none !important; }
   body { margin: 0; background: var(--jm-page); color: var(--jm-ink); font: 16px/1.55 system-ui, sans-serif; }

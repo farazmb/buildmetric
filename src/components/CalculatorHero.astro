@@ -31,9 +31,9 @@ const { breadcrumb, category, worksheet, heading, intro } = Astro.props;
       <h1 id="page-title">{heading}</h1>
       <p>{intro}</p>
     </div>
-    {worksheet && (
-      <nav class="jm-hero-links" aria-label="On this page">
-        <a href="#faq">FAQs <span aria-hidden="true">↓</span></a>
+    {worksheet && breadcrumb.length > 0 && category && (
+      <nav class="jm-hero-links" aria-label="Calculator category">
+        <a class="jm-category-link" href={category.href}>{category.label} <span aria-hidden="true">↗</span></a>
       </nav>
     )}
   </div>

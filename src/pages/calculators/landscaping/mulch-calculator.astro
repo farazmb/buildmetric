@@ -3,7 +3,7 @@ import Layout from '../../../layouts/Layout.astro';
 import LoadExample from '../../../components/LoadExample.astro';
 import { calculatorHref } from '../../../lib/calculators';
 
-const title = 'Mulch Calculator: Cubic Yards, Bags & Coverage | Jobsite Math';
+const title = 'Mulch Calculator: Cubic Yards, Bags & Coverage | BuildMetric';
 
 const description =
   'Calculate how much mulch you need for garden beds and tree rings. Get cubic yards, whole bag counts, bulk costs, and square-foot coverage at your chosen depth.';
@@ -21,6 +21,13 @@ const coverageDepths = [1, 2, 3, 4, 6];
         </div>
         <LoadExample id="example" />
       </div>
+      <div class="actions jm-form-actions">
+        <button class="primary" type="submit">Calculate mulch</button>
+        <button class="text-button" type="reset">Reset</button>
+        <a href="#result-title" class="jm-result-jump">Results <span aria-hidden="true">&darr;</span></a>
+      </div>
+      <p class="error" id="estimate-error" role="alert" hidden></p>
+      <div class="jm-form-fields" role="region" aria-label="Calculator inputs" tabindex="0">
 
       <div id="areas"></div>
       <button class="secondary" type="button" id="add-area">
@@ -79,12 +86,8 @@ const coverageDepths = [1, 2, 3, 4, 6];
         <p class="hint">Compare the same mulch type and add the fees that apply. Estimates exclude tax and any charges you haven’t entered.</p>
       </details>
 
-      <div class="actions">
-        <button class="primary" type="submit">Calculate mulch</button>
-        <button class="text-button" type="reset">Reset</button>
-      </div>
-      <p class="error" id="estimate-error" role="alert" hidden></p>
       <noscript><p>Enable JavaScript to run the calculators. The coverage table and worked example are below.</p></noscript>
+      </div>
     </form>
 
     <aside class="panel jm-card result-panel" aria-labelledby="result-title">
@@ -649,16 +652,6 @@ const coverageDepths = [1, 2, 3, 4, 6];
 </script>
 
 <style is:global>
-  :root {
-    --jm-ink: #1c2b23;
-    --jm-muted: #526056;
-    --jm-page: #f6f5ef;
-    --jm-line: #d7dbd0;
-    --jm-accent: #f0b366;
-    --jm-soft: #eef2e9;
-    --jm-radius: 14px;
-  }
-
   *, *::before, *::after { box-sizing: border-box; }
   [hidden] { display: none !important; }
   body { margin: 0; background: var(--jm-page); color: var(--jm-ink); font: 16px/1.55 system-ui, sans-serif; }

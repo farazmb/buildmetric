@@ -3,7 +3,7 @@ import Layout from '../../../layouts/Layout.astro';
 import LoadExample from '../../../components/LoadExample.astro';
 import { calculatorHref, calculators } from '../../../lib/calculators';
 
-const title = "Retaining Wall Block Calculator: Blocks, Caps & Cost | Jobsite Math";
+const title = "Retaining Wall Block Calculator: Caps & Cost | BuildMetric";
 
 const description =
   "Calculate retaining wall blocks per course, including buried courses. Estimate caps, full pallets, and material cost for straight or stepped wall sections.";
@@ -31,6 +31,13 @@ const references = [
         <h2 id="form-title">Estimate your block order</h2>
         <LoadExample id="load-example" disabled />
       </div>
+      <div class="actions jm-form-actions">
+        <button type="submit" class="button primary" id="calculate" disabled>Calculate wall blocks</button>
+        <button type="reset" class="button plain" id="reset" disabled>Reset</button>
+        <a href="#results-title" class="jm-result-jump">Results <span aria-hidden="true">&darr;</span></a>
+      </div>
+      <p class="error" id="form-error" role="alert" hidden></p>
+      <div class="jm-form-fields" role="region" aria-label="Calculator inputs" tabindex="0">
 
       <p class="example-note" id="example-note" role="status" hidden>
         Two wall sections and a sample supplier quote are loaded.
@@ -104,12 +111,8 @@ const references = [
         </fieldset>
       </fieldset>
 
-      <p class="error" id="form-error" role="alert" hidden></p>
-      <div class="actions">
-        <button type="submit" class="button primary" id="calculate" disabled>Calculate wall blocks</button>
-        <button type="reset" class="button plain" id="reset" disabled>Reset</button>
-      </div>
       <noscript><p>Enable JavaScript to use the worksheet, or use the formulas below.</p></noscript>
+      </div>
     </form>
 
     <aside class="card jm-card result-card" id="results" aria-labelledby="results-title" tabindex="-1">

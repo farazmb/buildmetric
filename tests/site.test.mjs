@@ -9,8 +9,8 @@ import { verifySearchBuild } from '../scripts/verify-search-build.mjs';
 
 const astro = 'node_modules/astro/bin/astro.mjs';
 const outDir = '.astro/verification-dist';
-const site = 'https://jobsite-math.test';
-const env = { ...process.env, ASTRO_TELEMETRY_DISABLED: '1', JOBSITE_MATH_SITE: site };
+const site = 'https://buildmetric.test';
+const env = { ...process.env, ASTRO_TELEMETRY_DISABLED: '1', BUILDMETRIC_SITE: site };
 let server;
 let browser;
 let origin;
@@ -41,7 +41,8 @@ const examples = {
 
 const calculatorRoutes = Object.keys(examples).map((key) => key === '/' ? '/' : '/calculators/' + key + '/');
 const directoryPath = '/calculators/';
-const routes = [...calculatorRoutes, directoryPath];
+const informationRoutes = ['/about/', '/privacy-policy/', '/contact/', '/terms/', '/methodology/'];
+const routes = [...calculatorRoutes, directoryPath, ...informationRoutes];
 const spacedParagraphs = {
   '/': [
     'Method references include NIST’s customary unit tables and Penn State’s',
@@ -90,8 +91,8 @@ before(async () => {
   });
 
   browser = await chromium.launch({
-    ...(process.env.JOBSITE_MATH_CHROME
-      ? { executablePath: process.env.JOBSITE_MATH_CHROME }
+    ...(process.env.BUILDMETRIC_CHROME
+      ? { executablePath: process.env.BUILDMETRIC_CHROME }
       : { channel: 'chrome' }),
   });
 });
@@ -154,7 +155,7 @@ test('every rendered route has crawlable navigation, unique metadata, and workin
       assert.equal(await page.getByText('Browse all calculators', { exact: true }).count(), 0);
       assert.ok(await page.locator('.jm-hero a[href="/calculators/#landscaping"]').isVisible());
     } else {
-      const breadcrumbs = path === directoryPath ? ['/', directoryPath] : ['/', directoryPath, path];
+      const breadcrumbs = calculatorRoutes.includes(path) ? ['/', directoryPath, path] : ['/', path];
       assert.deepEqual(entry.schema.itemListElement.map(({ item }) => item), breadcrumbs.map((crumb) => site + crumb));
       assert.deepEqual(entry.schema.itemListElement.map(({ name }) => name),
         await page.locator('.jm-breadcrumb a, .jm-breadcrumb [aria-current]').allTextContents());
@@ -164,11 +165,15 @@ test('every rendered route has crawlable navigation, unique metadata, and workin
       const links = page.locator(container + ' .jm-group a');
       assert.deepEqual((await links.evaluateAll((items) => items.map((link) => link.pathname))).sort(), [...calculatorRoutes].sort());
       assert.equal(await page.locator(container + ' a[href="/calculators/"]').count(), 1);
-      if (path !== directoryPath) assert.equal(await page.locator(container + ' .jm-group a[aria-current=page]').getAttribute('href'), path);
+      if (calculatorRoutes.includes(path)) assert.equal(await page.locator(container + ' .jm-group a[aria-current=page]').getAttribute('href'), path);
     }
+    const footerPages = await page.locator('.jm-footer-meta nav a').evaluateAll((links) => links.map((link) => link.pathname));
+    assert.deepEqual(footerPages, informationRoutes);
     if (path === directoryPath) {
       const toolLinks = await page.locator('main a.jm-tool').evaluateAll((links) => links.map((link) => link.pathname));
       assert.deepEqual(toolLinks.sort(), [...calculatorRoutes].sort());
+      assert.equal(await page.locator('.jm-directory-search input').getAttribute('disabled'), null);
+      assert.equal(await page.locator('.jm-nav-link').getAttribute('aria-current'), 'page');
     }
   }
   for (const [path, { links }] of documents) {
@@ -256,6 +261,30 @@ test('desktop hover and keyboard and mobile tap operate the shared navigation', 
   await mobile.close();
 });
 
+test('calculator directory search filters tools and category navigation clears the query', async () => {
+  const page = await browser.newPage();
+  try {
+    await page.goto(origin + directoryPath);
+    const search = page.locator('#calculator-search');
+    await search.fill('concrete');
+    assert.deepEqual(await page.locator('main a.jm-tool:visible').evaluateAll((links) => links.map((link) => link.pathname)), [
+      '/calculators/concrete/concrete-calculator/',
+    ]);
+    assert.equal(await page.locator('#calculator-search-status').innerText(), '1 calculator found.');
+
+    await search.fill('not a material');
+    assert.equal(await page.locator('main a.jm-tool:visible').count(), 0);
+    assert.equal(await page.locator('#calculator-search-status').innerText(), 'No calculators found. Try a different material or task.');
+
+    await page.locator('.jm-directory-nav').getByRole('link', { name: 'Landscaping', exact: true }).click();
+    assert.equal(await search.inputValue(), '');
+    assert.equal(await page.locator('main a.jm-tool:visible').count(), calculatorRoutes.length);
+    assert.equal(new URL(page.url()).hash, '#landscaping');
+  } finally {
+    await page.close();
+  }
+});
+
 test('gravel quote differences agree with the displayed cents', async () => {
   const page = await browser.newPage();
   try {
@@ -328,6 +357,53 @@ test('brick takes mixed fractions in actual-size mode and validates opening dedu
   }
 });
 
+test('asphalt only shows the selected entry method and returns to quick mode on reset', async () => {
+  const page = await browser.newPage({ viewport: { width: 1280, height: 580 } });
+  try {
+    await page.goto(origin + '/calculators/paving/asphalt-calculator/');
+    const mode = page.locator('#entry-mode');
+    const batch = page.locator('#batch');
+    const quick = page.locator('#quick');
+    assert.equal(await batch.isVisible(), false);
+    assert.equal(await quick.isVisible(), true);
+    for (const [name, value] of [['length', '30'], ['width', '12'], ['thickness', '2'], ['density', '145']]) {
+      await quick.locator(`[name="${name}"]`).fill(value);
+    }
+    await page.getByRole('button', { name: 'Calculate asphalt' }).click();
+    assert.equal(await page.locator('#order-tons').textContent(), '4.35');
+    await mode.selectOption('batch');
+    assert.equal(await batch.isVisible(), true);
+    assert.equal(await quick.isVisible(), false);
+    await page.getByRole('button', { name: 'Reset', exact: true }).click();
+    await batch.waitFor({ state: 'hidden' });
+    assert.equal(await mode.inputValue(), 'quick');
+    assert.equal(await quick.isVisible(), true);
+  } finally {
+    await page.close();
+  }
+});
+
+test('reset hides and disables inputs from the previous calculator mode', async () => {
+  const page = await browser.newPage();
+  try {
+    for (const [path, selector, value, field] of [
+      ['paving/paver-calculator', '#mode', 'known', '[name="area"]'],
+      ['wallpaper/wallpaper-calculator', '#match', 'straight', '[name="repeat"]'],
+      ['painting/paint-calculator', '[name="primer-scope"]', 'spot', '[name="primer-area"]'],
+    ]) {
+      await page.goto(origin + '/calculators/' + path + '/');
+      if (path.startsWith('painting/')) await page.getByText('Estimate primer separately', { exact: true }).click();
+      await page.locator(selector).selectOption(value);
+      assert.equal(await page.locator(field).isEnabled(), true);
+      await page.getByRole('button', { name: 'Reset', exact: true }).click();
+      await page.locator(field + ':disabled').waitFor({ state: 'attached' });
+      assert.equal(await page.locator(field).isVisible(), false);
+    }
+  } finally {
+    await page.close();
+  }
+});
+
 for (const [key, [primary, secondary, requiredField]] of Object.entries(examples)) {
   const path = key === '/' ? '/' : '/calculators/' + key + '/';
   test(path + ' example, invalid input, reset, print, and responsive worksheet', async () => {
@@ -341,11 +417,17 @@ for (const [key, [primary, secondary, requiredField]] of Object.entries(examples
       const worksheet = page.locator('.jm-worksheet');
       const form = worksheet.locator('form').first();
       const output = worksheet.locator(':scope > aside').first();
+      assert.ok(
+        (await worksheet.evaluate((element) => element.getBoundingClientRect().width / innerWidth)) >= 0.94,
+        path + ' should use the available desktop canvas',
+      );
       const example = form.getByRole('button', { name: 'Load example', exact: true });
       const first = form.locator(controls).filter({ visible: true }).first();
       const heading = form.getByRole('heading', { level: 2 }).first();
+      const calculate = form.locator('button[type="submit"]');
+      const reset = form.getByRole('button', { name: 'Reset', exact: true });
       const assertAboveFold = async (height) => {
-        for (const locator of [heading, example, first]) {
+        for (const locator of [heading, example, first, calculate, reset]) {
           const box = await locator.boundingBox();
           assert.ok(box && box.y >= 0 && box.y + box.height <= height, await locator.evaluate((element) => element.outerHTML));
         }
@@ -353,12 +435,18 @@ for (const [key, [primary, secondary, requiredField]] of Object.entries(examples
       };
       await assertAboveFold(768);
       assert.ok((await output.boundingBox()).x > (await form.boundingBox()).x);
+      await page.setViewportSize({ width: 1280, height: 580 });
+      await assertAboveFold(580);
+      const formBox = await form.boundingBox();
+      assert.ok(formBox.y + formBox.height <= 581, path);
       await page.setViewportSize({ width: 390, height: 844 });
       await assertAboveFold(844);
       assert.ok((await output.boundingBox()).y > (await form.boundingBox()).y);
 
       const initial = await output.innerText();
+      const print = output.getByRole('button', { name: /print/i });
       await example.tap();
+      await print.waitFor({ state: 'visible' });
       const result = await output.innerText();
       assert.match(result, primary);
       assert.match(result, secondary);
@@ -369,9 +457,9 @@ for (const [key, [primary, secondary, requiredField]] of Object.entries(examples
       await form.locator('button[type=submit]').first().click();
       assert.doesNotMatch(await output.innerText(), primary);
       await example.tap();
+      await print.waitFor({ state: 'visible' });
       assert.equal(await output.innerText(), result);
 
-      const print = output.getByRole('button', { name: /print/i });
       await print.click();
       assert.equal(await page.locator('body').getAttribute('data-printed'), 'yes');
       await page.emulateMedia({ media: 'print' });

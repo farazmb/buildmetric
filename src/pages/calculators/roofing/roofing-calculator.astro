@@ -2,7 +2,7 @@
 import Layout from '../../../layouts/Layout.astro';
 import LoadExample from '../../../components/LoadExample.astro';
 
-const title = 'Roofing Calculator: Roof Area, Squares & Shingles | Jobsite Math';
+const title = 'Roofing Calculator: Roof Area, Squares & Shingles | BuildMetric';
 
 const description =
   'Calculate roof area from dimensions and pitch, add a waste allowance, and compare shingle bundle counts and material costs for two products.';
@@ -18,6 +18,13 @@ const description =
         </div>
         <LoadExample id="example" />
       </div>
+      <div class="actions jm-form-actions">
+        <button class="primary" type="submit">Calculate roofing</button>
+        <button class="text-button" type="reset">Reset</button>
+        <a href="#result-title" class="jm-result-jump">Results <span aria-hidden="true">&darr;</span></a>
+      </div>
+      <p id="errors" class="errors" role="alert" hidden></p>
+      <div class="jm-form-fields" role="region" aria-label="Calculator inputs" tabindex="0">
 
       <div id="planes"></div>
       <button class="secondary" type="button" id="add-plane">
@@ -67,13 +74,9 @@ const description =
         <p class="hint">If the wrapper says three bundles cover exactly 100 ft², enter 3 bundles per roofing square. Prices cover field shingles only.</p>
       </details>
 
-      <div class="actions">
-        <button class="primary" type="submit">Calculate roofing</button>
-        <button class="text-button" type="reset">Reset</button>
-      </div>
 
-      <p id="errors" class="errors" role="alert" hidden></p>
       <noscript><p>Enable JavaScript to use the calculator. The formula and worked example are below.</p></noscript>
+      </div>
     </form>
 
     <aside class="panel jm-card result-panel" aria-labelledby="result-title">
@@ -554,17 +557,6 @@ const description =
 </script>
 
 <style is:global>
-  :root {
-    --jm-ink: #1c2b23;
-    --jm-muted: #526056;
-    --jm-page: #f6f5ef;
-    --jm-line: #d7dbd0;
-    --jm-accent: #f0b366;
-    --jm-soft: #eef2e9;
-    --jm-radius: 14px;
-    --jm-wrap: 1160px;
-  }
-
   *, *::before, *::after { box-sizing: border-box; }
   [hidden] { display: none !important; }
   body { margin: 0; background: var(--jm-page); color: var(--jm-ink); font: 16px/1.55 system-ui, sans-serif; }

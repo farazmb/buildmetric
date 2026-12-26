@@ -3,7 +3,7 @@ import Layout from '../../../layouts/Layout.astro';
 import LoadExample from '../../../components/LoadExample.astro';
 import { calculatorHref } from '../../../lib/calculators';
 
-const title = 'Drywall Calculator: Sheets, Square Footage & Labor | Jobsite Math';
+const title = 'Drywall Calculator: Sheets, Square Footage & Labor | BuildMetric';
 
 const description =
   'Calculate drywall sheets for walls and ceilings. Deduct large openings, choose panel sizes, add waste, and estimate board, hanging, and finishing costs.';
@@ -29,6 +29,13 @@ const source = 'https://www.usg.com/content/dam/USG/pdpmovedocuments/sheetrock-g
         </div>
         <LoadExample id="example" />
       </div>
+      <div class="actions jm-form-actions">
+        <button class="primary" type="submit">Calculate drywall</button>
+        <button class="text-button" type="reset">Reset</button>
+        <a href="#result-title" class="jm-result-jump">Results <span aria-hidden="true">&darr;</span></a>
+      </div>
+      <p class="errors" id="errors" role="alert" hidden></p>
+      <div class="jm-form-fields" role="region" aria-label="Calculator inputs" tabindex="0">
 
       <div id="areas"></div>
       <button class="secondary" type="button" id="add">
@@ -90,12 +97,8 @@ const source = 'https://www.usg.com/content/dam/USG/pdpmovedocuments/sheetrock-g
         <p class="hint">Choose the area basis used in your quote. If you have one combined hang-and-finish rate, enter it in one labor field and leave the other blank. The subtotal includes only the rates you enter.</p>
       </details>
 
-      <div class="actions">
-        <button class="primary" type="submit">Calculate drywall</button>
-        <button class="text-button" type="reset">Reset</button>
-      </div>
-      <p class="errors" id="errors" role="alert" hidden></p>
       <noscript><p>Enable JavaScript to use the estimator. The formulas and worked example are below.</p></noscript>
+      </div>
     </form>
 
     <aside class="panel jm-card result-panel" aria-labelledby="result-title">
@@ -216,7 +219,7 @@ const source = 'https://www.usg.com/content/dam/USG/pdpmovedocuments/sheetrock-g
         <label>
           What are you measuring?
           <select name="mode">
-            <option value="room">Rectangular room · four walls and ceiling</option>
+            <option value="room">Room · walls and ceiling</option>
             <option value="wall">Single wall</option>
             <option value="ceiling">Flat ceiling only</option>
             <option value="known">Known wall or ceiling area</option>
@@ -565,17 +568,6 @@ const source = 'https://www.usg.com/content/dam/USG/pdpmovedocuments/sheetrock-g
 </script>
 
 <style is:global>
-  :root {
-    --jm-ink: #1c2b23;
-    --jm-muted: #526056;
-    --jm-page: #f6f5ef;
-    --jm-line: #d7dbd0;
-    --jm-accent: #f0b366;
-    --jm-soft: #eef2e9;
-    --jm-radius: 14px;
-    --jm-wrap: 1160px;
-  }
-
   *, *::before, *::after { box-sizing: border-box; }
   [hidden] { display: none !important; }
   body { margin: 0; background: var(--jm-page); color: var(--jm-ink); font: 16px/1.55 system-ui, sans-serif; }
